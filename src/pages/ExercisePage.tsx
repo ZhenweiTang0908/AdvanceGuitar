@@ -9,6 +9,7 @@ import { getExercise } from "../data/exercises";
 import { buildChordQuestions, buildFretboardQuestions, buildNoteQuestions, buildPhraseQuestions } from "../data/questions";
 import { usePitchCapture, type PitchCaptureResult } from "../hooks/usePitchCapture";
 import { useMicrophoneSpaceToggle } from "../hooks/useMicrophoneSpaceToggle";
+import { useScreenWakeLock } from "../hooks/useScreenWakeLock";
 import { midiForRootName, noteByName, PITCH_NOTES, type NoteName } from "../types/music";
 import type { ExerciseDefinition } from "../types/curriculum";
 import { useProgress } from "../progress/ProgressProvider";
@@ -61,6 +62,7 @@ function ExerciseSession() {
   const [finished, setFinished] = useState(false);
   const [roundScores, setRoundScores] = useState<boolean[]>(resumed?.scores ?? []);
   const microphone = usePitchCapture();
+  useScreenWakeLock();
   const supportsMicrophone = exercise?.skill === "ear" || exercise?.skill === "phrase";
 
   useMicrophoneSpaceToggle({
@@ -462,7 +464,7 @@ function PhraseRound({ exercise, roundIndex, onRound, microphone }: { exercise: 
       {snapshot.settings.answerMode === "microphone" ? (
         <div className="mic-strip">
           <Mic aria-hidden="true" size={17} />
-          <span>{microphone.state === "listening" ? (language === "de" ? `Warte auf Ton ${answer.length + 1} · Leertaste zum Stoppen` : `Waiting for note ${answer.length + 1} · press Space to stop`) : t("startMicSpace")}</span>
+          <span>{microphone.state === "listening" ? (language === "de" ? `Warte auf Ton ${answer.length + 1}` : `Waiting for note ${answer.length + 1}`) : t("startMicSpace")}</span>
           {microphone.state === "listening" ? <button className="text-action" type="button" onClick={microphone.stop}>{t("stop")}</button> : <button className="text-action" type="button" onClick={() => void microphone.start()} disabled={microphone.state === "requesting"}>{t("enableMic")}</button>}
         </div>
       ) : null}

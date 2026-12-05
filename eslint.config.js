@@ -3,7 +3,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "playwright-report", "test-results", "ios", "android", "tutorial-output"] },
+  { ignores: ["dist", "coverage", "playwright-report", "test-results", "ios", "android", "tutorial-output", ".cache"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -19,5 +19,13 @@ export default tseslint.config(
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Runs inside AudioWorkletGlobalScope, which has its own globals.
+    files: ["src/audio/pitch/pitch-worklet.js"],
+    languageOptions: {
+      ecmaVersion: 2023,
+      globals: { AudioWorkletProcessor: "readonly", registerProcessor: "readonly", sampleRate: "readonly" },
+    },
   },
 );

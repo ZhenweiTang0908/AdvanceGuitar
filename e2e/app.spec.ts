@@ -8,7 +8,7 @@ test("opens the first day and enters a practice", async ({ page }) => {
 });
 
 test("renders the curriculum overview and mobile navigation", async ({ page }) => {
-  await page.goto("/stage/1");
+  await page.goto("/#/stage/1");
   await expect(page.getByRole("heading", { name: "Connect sound to a small area of the fretboard" })).toBeVisible();
   await expect(page.getByText("Stage overview")).toBeVisible();
   const isMobile = (page.viewportSize()?.width ?? 0) < 760;
@@ -16,7 +16,7 @@ test("renders the curriculum overview and mobile navigation", async ({ page }) =
 });
 
 test("exposes settings and progress data controls", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/#/settings");
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await page.locator("nav:visible").getByRole("link", { name: "Progress" }).click();
   await expect(page.getByRole("heading", { name: "Learning progress" })).toBeVisible();
