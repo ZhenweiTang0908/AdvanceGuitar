@@ -10,14 +10,26 @@ export function useScreenWakeLock(): void {
     if (!("wakeLock" in navigator)) return;
 
     let sentinel: WakeLockSentinel | null = null;
+    let requesting = false;
     let disposed = false;
 
     const acquire = async () => {
-      if (disposed || document.visibilityState !== "visible") return;
+      if (disposed || requesting || document.visibilityState !== "visible") return;
+      if (sentinel && !sentinel.released) return;
+
+      requesting = true;
       try {
-        sentinel = await navigator.wakeLock.request("screen");
+        const lock = await navigator.wakeLock.request("screen");
+        // The effect may have been disposed while the request was pending.
+        if (disposed || document.visibilityState !== "visible") {
+          void lock.release();
+          return;
+        }
+        sentinel = lock;
       } catch {
         sentinel = null;
+      } finally {
+        requesting = false;
       }
     };
 
@@ -32,7 +44,9 @@ export function useScreenWakeLock(): void {
     return () => {
       disposed = true;
       document.removeEventListener("visibilitychange", handleVisibility);
-      void sentinel?.release();
+      const lock = sentinel;
+      sentinel = null;
+      if (lock) void lock.release();
     };
   }, []);
 }

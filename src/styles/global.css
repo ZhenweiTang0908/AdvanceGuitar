@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 html { min-width: 320px; background: var(--color-canvas); }
-body { margin: 0; min-width: 320px; min-height: 100dvh; color: var(--color-text); background: var(--color-canvas); }
+body { margin: 0; min-width: 320px; min-height: 100vh; min-height: 100dvh; color: var(--color-text); background: var(--color-canvas); }
 button, input, textarea, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 a { color: inherit; }
@@ -9,7 +9,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 3px;
 }
 
-.app-shell { min-height: 100dvh; }
+.app-shell { min-height: 100vh; min-height: 100dvh; }
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -126,9 +126,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .picko-bubble p { margin: 0; }
 
-.main-content { min-height: 100dvh; margin-left: var(--sidebar-width); }
+.main-content { min-height: 100vh; min-height: 100dvh; margin-left: var(--sidebar-width); }
 .page { width: min(100%, var(--content-max)); margin: 0 auto; padding: var(--space-7) clamp(1.25rem, 4vw, 3.5rem); }
-.page--centered { display: grid; min-height: 100dvh; place-items: center; }
+.page--centered { display: grid; min-height: 100vh; min-height: 100dvh; place-items: center; }
 .placeholder-panel { max-width: 650px; padding: clamp(2rem, 7vw, 5rem); text-align: center; }
 .placeholder-panel .icon-tile { margin-bottom: var(--space-5); }
 .placeholder-panel h1 { margin: 0; font-size: clamp(2.25rem, 6vw, 4.5rem); letter-spacing: -0.055em; line-height: 1; }
@@ -472,10 +472,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     grid-template-columns: repeat(5, 1fr);
     padding: 0.45rem max(0.3rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom)) max(0.3rem, env(safe-area-inset-left));
     border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
     background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+    -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
   }
-  .bottom-nav a { flex-direction: column; gap: 0.18rem; justify-content: center; padding: 0.4rem 0.2rem; font-size: 0.68rem; font-weight: 700; }
+  .bottom-nav a { flex-direction: column; gap: 0.18rem; justify-content: center; min-height: 44px; padding: 0.4rem 0.2rem; font-size: 0.62rem; font-weight: 700; }
+  .bottom-nav a span {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.1;
+  }
   .bottom-nav a.active { color: var(--color-action); }
 }
 
@@ -608,4 +618,15 @@ kbd {
   .bottom-nav { padding-top: 0.25rem; padding-bottom: max(0.25rem, env(safe-area-inset-bottom)); }
   .bottom-nav a { padding: 0.25rem 0.2rem; }
   .bottom-nav a span { display: none; }
+}
+
+/* On the narrowest phones five labeled columns cannot fit; keep the icons and
+   let the links' accessible names carry the text. */
+@media (max-width: 389px) {
+  .bottom-nav a span { display: none; }
+}
+
+/* Five note columns become too narrow to tap on small phones. */
+@media (max-width: 380px) {
+  .answer-grid, .answer-grid--compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

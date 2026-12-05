@@ -6,10 +6,10 @@ import { useI18n } from "../i18n";
 
 export function AppShell() {
   const { t } = useI18n();
-  const primaryNavigation: readonly { to: string; label: string; icon: typeof AudioLines; end?: boolean }[] = [
+  const primaryNavigation: readonly { to: string; label: string; mobileLabel?: string; icon: typeof AudioLines; end?: boolean }[] = [
     { to: "/", label: t("today"), icon: AudioLines, end: true },
     { to: "/stage/1", label: t("curriculum"), icon: BookOpen },
-    { to: "/library", label: t("library"), icon: Library },
+    { to: "/library", label: t("library"), mobileLabel: t("navLibrary"), icon: Library },
     { to: "/progress", label: t("progress"), icon: ChartNoAxesCombined },
   ];
   return (
@@ -40,10 +40,10 @@ export function AppShell() {
         </Suspense>
       </main>
       <nav className="bottom-nav" aria-label={t("mobileNavigation")}>
-        {[...primaryNavigation, { to: "/settings", label: t("settings"), icon: Settings }].map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end}>
+        {[...primaryNavigation, { to: "/settings", label: t("settings"), icon: Settings }].map(({ to, label, mobileLabel, icon: Icon, end }) => (
+          <NavLink key={to} to={to} end={end} aria-label={label}>
             <Icon aria-hidden="true" size={20} />
-            <span>{label}</span>
+            <span>{mobileLabel ?? label}</span>
           </NavLink>
         ))}
       </nav>
