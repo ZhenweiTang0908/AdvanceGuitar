@@ -10,6 +10,7 @@ const LibraryPage = lazy(() => import("./pages/LibraryPage").then((m) => ({ defa
 const ProgressPage = lazy(() => import("./pages/ProgressPage").then((m) => ({ default: m.ProgressPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const FretboardPage = lazy(() => import("./pages/FretboardPage").then((m) => ({ default: m.FretboardPage })));
+const TunerPage = lazy(() => import("./pages/TunerPage").then((m) => ({ default: m.TunerPage })));
 
 export function App() {
   return (
@@ -23,6 +24,7 @@ export function App() {
         <Route path="progress" element={<ProgressPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="fretboard" element={<FretboardPage />} />
+        <Route path="tuner" element={<TunerPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
