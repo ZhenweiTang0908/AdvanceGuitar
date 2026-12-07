@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Drum, Music2, Play } from "lucide-react";
+import { Drum, Guitar, Music2, Play } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { ExerciseCard } from "../components/ExerciseCard";
 import { allExercises } from "../data/exercises";
@@ -27,6 +28,7 @@ export function LibraryPage() {
           <button className="button button--primary" type="button" onClick={() => { void resumeAudio().then(playCadence); }}><Play size={16} />{t("playCadence")}</button>
           <button className="button button--secondary" type="button" onClick={() => { void resumeAudio().then(playTonic); }}>{t("tonicAndChord")}</button>
           {[60, 72, 84].map((bpm) => <button className="button button--quiet" type="button" key={bpm} onClick={() => { void resumeAudio().then(() => playMetronome(bpm as 60 | 72 | 84)); }}><Drum size={16} />{bpm} BPM</button>)}
+          <Link className="button button--secondary" to="/fretboard"><Guitar size={16} />{t("openFretboard")}</Link>
         </div>
       </section>
       <div className="filter-row" role="group" aria-label={t("filterBySkill")}>
