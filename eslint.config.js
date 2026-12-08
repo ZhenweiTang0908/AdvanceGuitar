@@ -18,7 +18,8 @@ export default tseslint.config(
   },
   {
     files: ["scripts/**/*.mjs"],
-    languageOptions: { globals: globals.node },
+    // The audio scripts run a browser callback to decode recordings.
+    languageOptions: { globals: { ...globals.node, AudioContext: "readonly" } },
   },
   {
     // Runs inside AudioWorkletGlobalScope, which has its own globals.
