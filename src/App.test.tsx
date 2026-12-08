@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { App } from "./App";
 import { I18nProvider } from "./i18n";
 import { ProgressProvider } from "./progress/ProgressProvider";
+import { MicrophoneProvider } from "./microphone/MicrophoneProvider";
 import { STORAGE_KEY, createEmptySnapshot } from "./progress/logic";
 import { getExercisesForDay } from "./data/exercises";
 
@@ -10,9 +11,11 @@ function renderAt(path: string) {
   return render(
     <I18nProvider>
       <ProgressProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
+        <MicrophoneProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <App />
+          </MemoryRouter>
+        </MicrophoneProvider>
       </ProgressProvider>
     </I18nProvider>,
   );

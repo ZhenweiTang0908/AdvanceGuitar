@@ -1,27 +1,75 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
 import { ExercisePage } from "./ExercisePage";
 import { I18nProvider } from "../i18n";
 import { ProgressProvider } from "../progress/ProgressProvider";
+import { MicrophoneProvider } from "../microphone/MicrophoneProvider";
 
 function renderExercise(path = "/exercise/day-1-fretboard?day=1") {
   return render(
     <I18nProvider>
       <ProgressProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="exercise/:id" element={<ExercisePage />} />
-          </Routes>
-        </MemoryRouter>
+        <MicrophoneProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="exercise/:id" element={<ExercisePage />} />
+            </Routes>
+          </MemoryRouter>
+        </MicrophoneProvider>
       </ProgressProvider>
     </I18nProvider>,
   );
 }
 
+/** Clicks the fretboard cell that the current prompt asks for. */
+function answerFretboardRound() {
+  const prompt = screen.getByRole("heading", { level: 2 }).textContent ?? "";
+  const parsed = /Find ([A-H]#?\d+) on string (\d)/.exec(prompt);
+  if (!parsed) throw new Error(`Unexpected fretboard prompt: ${prompt}`);
+  const [, note, stringNumber] = parsed;
+
+  const cell = screen.getAllByRole("button").find((element) => {
+    const label = element.getAttribute("aria-label") ?? "";
+    return label.startsWith(`String ${stringNumber},`) && label.endsWith(`: ${note}`);
+  });
+  if (!cell) throw new Error(`No fretboard cell for ${note} on string ${stringNumber}`);
+  fireEvent.click(cell);
+}
+
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
 
 describe("ExercisePage", () => {
+  it("plays the target note automatically when a round starts", async () => {
+    const oscillators: string[] = [];
+    class FakeNode {
+      connect() { return this; }
+    }
+    class FakeGain extends FakeNode {
+      gain = { value: 0, setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} };
+    }
+    class FakeOscillator extends FakeNode {
+      type = "sine";
+      frequency = { setValueAtTime: () => {} };
+      start = () => { oscillators.push(this.type); };
+      stop = () => {};
+    }
+    class FakeAudioContext {
+      currentTime = 0;
+      state = "running";
+      destination = new FakeNode();
+      createGain() { return new FakeGain(); }
+      createOscillator() { return new FakeOscillator(); }
+      resume() { return Promise.resolve(); }
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+
+    renderExercise("/exercise/day-1-ear?day=1");
+
+    await waitFor(() => expect(oscillators.length).toBeGreaterThan(0));
+  });
+
   it("renders keycap badges on audio buttons and options", () => {
     const { container } = renderExercise("/exercise/day-1-ear?day=1");
     expect(screen.getByText("Play target note")).toBeInTheDocument();
@@ -35,24 +83,42 @@ describe("ExercisePage", () => {
     expect(screen.getAllByText(/Tried \d+ times/).length).toBeGreaterThan(0);
   });
 
+  it("answers a fretboard round by tapping the neck", () => {
+    renderExercise();
+    expect(screen.getByText(/Round 1 of 8/)).toBeInTheDocument();
+
+    answerFretboardRound();
+
+    expect(screen.getByText(/Round 2 of 8/)).toBeInTheDocument();
+  });
+
+  it("marks a wrong tap and keeps the round open", () => {
+    renderExercise();
+    const prompt = screen.getByRole("heading", { level: 2 }).textContent ?? "";
+    const parsed = /Find ([A-H]#?\d+) on string (\d)/.exec(prompt);
+    const [, note, stringNumber] = parsed!;
+
+    const wrongCell = screen.getAllByRole("button").find((element) => {
+      const label = element.getAttribute("aria-label") ?? "";
+      return label.startsWith(`String ${stringNumber},`) && !label.endsWith(`: ${note}`);
+    });
+    if (!wrongCell) throw new Error("Expected a wrong cell to tap");
+    fireEvent.click(wrongCell);
+
+    expect(screen.getByText(/That is .*Keep looking/)).toBeInTheDocument();
+    expect(screen.getByText(/Round 1 of 8/)).toBeInTheDocument();
+  });
+
   it("resumes the round after leaving and offers the next exercise when finished", () => {
     const first = renderExercise();
-    const answerCurrent = () => {
-      // Try every choice until the round advances.
-      const label = screen.getByText(/Round \d+ of 8/).textContent;
-      for (const button of screen.getAllByRole("button").filter((element) => element.classList.contains("choice-button"))) {
-        if (screen.queryByText(/Round \d+ of 8/)?.textContent !== label) break;
-        fireEvent.click(button);
-      }
-    };
-    answerCurrent();
-    answerCurrent();
+    answerFretboardRound();
+    answerFretboardRound();
     expect(screen.getByText(/Round 3 of 8/)).toBeInTheDocument();
     first.unmount();
 
     renderExercise();
     expect(screen.getByText(/Round 3 of 8/)).toBeInTheDocument();
-    for (let index = 0; index < 6; index += 1) answerCurrent();
+    for (let index = 0; index < 6; index += 1) answerFretboardRound();
     expect(screen.getByRole("link", { name: /Next exercise/ })).toHaveAttribute("href", "/exercise/day-1-ear?day=1");
   });
 });

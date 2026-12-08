@@ -1,5 +1,6 @@
-import { PITCH_NOTES, noteByName, type NoteName, type Timbre } from "../types/music";
+import { PITCH_NOTES, type NoteName, type Timbre } from "../types/music";
 import type { ExerciseDefinition } from "../types/curriculum";
+import { midiForPosition, noteNameForMidi } from "../music/fretboard";
 import { pickSeeded, seededRandom, shuffleSeeded } from "./random";
 import { phrasesFor } from "./phraseBank";
 import type { Language } from "../i18n";
@@ -21,8 +22,11 @@ export interface PhraseQuestion {
 export interface FretboardQuestion {
   id: string;
   prompt: string;
-  answer: string;
-  choices: readonly string[];
+  /** String the note must be found on. */
+  string: number;
+  /** Fret the answer sits on (within 0-12). */
+  fret: number;
+  targetMidi: number;
 }
 
 export interface ChordQuestion {
@@ -61,7 +65,6 @@ export function buildPhraseQuestions(exercise: ExerciseDefinition): PhraseQuesti
   });
 }
 
-const SECOND_STRING_NOTES = ["C", "D", "E", "G", "A"] as const;
 const SIXTH_STRING_ROOTS = [
   { note: "F", fret: 1 },
   { note: "G", fret: 3 },
@@ -72,38 +75,30 @@ const SIXTH_STRING_ROOTS = [
   { note: "E", fret: 12 },
 ] as const;
 
+/** Every note the stage-1 curriculum uses, on the two strings it works on. */
+const FRETBOARD_TARGETS: readonly { string: number; fret: number }[] = [
+  ...PITCH_NOTES.map((note) => ({ string: 2, fret: note.secondStringFret })),
+  { string: 6, fret: 3 },
+  { string: 6, fret: 5 },
+  { string: 6, fret: 8 },
+  { string: 6, fret: 10 },
+  { string: 6, fret: 12 },
+];
+
 export function buildFretboardQuestions(exercise: ExerciseDefinition, language: Language = "en"): FretboardQuestion[] {
-  const prompts: FretboardQuestion[] = [];
-
-  for (const noteName of SECOND_STRING_NOTES) {
-    const note = noteByName(noteName);
-    prompts.push({
-      id: `${exercise.id}-fret-${noteName}-to-fret`,
-      prompt: language === "de" ? `Auf welchem Bund liegt ${noteName} auf der zweiten Saite?` : `Which fret is ${noteName} on the second string?`,
-      answer: String(note.secondStringFret),
-      choices: ["1", "3", "5", "8", "10"],
+  return shuffleSeeded(FRETBOARD_TARGETS, `${exercise.id}:fretboard-order:${exercise.assessment ? "reserved" : "daily"}`)
+    .slice(0, exercise.rounds)
+    .map((target, index) => {
+      const targetMidi = midiForPosition(target.string, target.fret);
+      const label = noteNameForMidi(targetMidi, language);
+      return {
+        id: `${exercise.id}-fret-question-${index + 1}`,
+        prompt: language === "de" ? `Finde ${label} auf Saite ${target.string}.` : `Find ${label} on string ${target.string}.`,
+        string: target.string,
+        fret: target.fret,
+        targetMidi,
+      };
     });
-    prompts.push({
-      id: `${exercise.id}-fret-${noteName}-to-name`,
-      prompt: language === "de" ? `Welcher Ton liegt am ${note.secondStringFret}. Bund der zweiten Saite?` : `Which note is at fret ${note.secondStringFret} on the second string?`,
-      answer: noteName,
-      choices: SECOND_STRING_NOTES,
-    });
-  }
-
-  for (const root of SIXTH_STRING_ROOTS) {
-    prompts.push({
-      id: `${exercise.id}-root-${root.note}`,
-      prompt: language === "de" ? `Welcher Grundton liegt am ${root.fret}. Bund der sechsten Saite?` : `What is the root note at fret ${root.fret} on the sixth string?`,
-      answer: root.note,
-      choices: ["F", "G", "A", "B", "C", "D", "E"],
-    });
-  }
-
-  return shuffleSeeded(prompts, `${exercise.id}:fretboard-order:${exercise.assessment ? "reserved" : "daily"}`).slice(0, exercise.rounds).map((question, index) => ({
-    ...question,
-    id: `${exercise.id}-fret-question-${index + 1}`,
-  }));
 }
 
 const CHORD_ROOTS = ["F", "G", "A", "B", "C", "D", "E"] as const;

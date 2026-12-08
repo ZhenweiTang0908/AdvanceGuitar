@@ -617,9 +617,26 @@ kbd {
 .fretboard {
   display: grid;
   grid-template-columns: 62px repeat(13, minmax(46px, 1fr));
-  grid-auto-rows: 56px;
+  grid-template-rows: 26px repeat(6, 56px);
   min-width: 660px;
   user-select: none;
+}
+.fretboard__fret {
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 2px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.fretboard__corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  border-right: 2px solid var(--color-border-strong);
+  border-bottom: 2px solid var(--color-border-strong);
 }
 .fretboard__label {
   position: sticky;
@@ -662,6 +679,11 @@ kbd {
   background: var(--color-sky-soft);
   color: var(--color-text);
   box-shadow: inset 0 0 0 2px var(--color-sky);
+}
+.fretboard__cell.is-target {
+  background: var(--color-success-soft);
+  color: var(--color-success-shade);
+  box-shadow: inset 0 0 0 3px var(--color-success);
 }
 .fretboard__marker {
   z-index: 0;
@@ -757,6 +779,9 @@ kbd {
   .bottom-nav { padding-top: 0.25rem; padding-bottom: max(0.25rem, env(safe-area-inset-bottom)); }
   .bottom-nav a { padding: 0.25rem 0.2rem; }
   .bottom-nav a span { display: none; }
+  .fretboard { grid-template-rows: 22px repeat(6, 46px); }
+  .practice-instruction { margin: var(--space-2) 0 var(--space-3); }
+  .practice-panel__header { gap: var(--space-2); }
 }
 
 /* On the narrowest phones five labeled columns cannot fit; keep the icons and
