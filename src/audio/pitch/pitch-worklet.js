@@ -23,16 +23,18 @@ const MAX_FREQUENCY = 1000;
 const WINDOW_SIZE = 512;
 const HOP_SIZE = 256;
 
-/** YIN absolute threshold: first dip below this wins. */
+/** YIN absolute threshold: the first dip below this wins. */
 const YIN_THRESHOLD = 0.15;
 /** If nothing dips below YIN_THRESHOLD, accept the global minimum below this. */
 const YIN_FALLBACK_THRESHOLD = 0.25;
 /** 1 - cmnd at the best lag; below this the frame is treated as unpitched. */
 const MIN_CLARITY = 0.7;
 
-const MIN_GATE = 0.008;
-const MAX_GATE = 0.05;
-const INITIAL_NOISE_FLOOR = 0.003;
+const MIN_GATE = 0.0035;
+const MAX_GATE = 0.015;
+const INITIAL_NOISE_FLOOR = 0.0015;
+/** While a note is tracked the gate drops, so the decaying tail is not cut off. */
+const TRACKING_GATE_RATIO = 0.4;
 
 class PitchProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -57,6 +59,7 @@ class PitchProcessor extends AudioWorkletProcessor {
 
     this.noiseFloor = INITIAL_NOISE_FLOOR;
     this.gate = MIN_GATE;
+    this.tracking = false;
 
     this.configureLowPass(Math.min(5000, this.analysisRate * 0.45));
     this.reset();
@@ -86,6 +89,7 @@ class PitchProcessor extends AudioWorkletProcessor {
     this.decimationCount = 0;
     this.z1 = 0;
     this.z2 = 0;
+    this.tracking = false;
     this.buffer.fill(0);
   }
 
@@ -140,9 +144,10 @@ class PitchProcessor extends AudioWorkletProcessor {
     }
     const rms = Math.sqrt(energy / total);
 
-    if (rms < this.gate) {
+    if (rms < (this.tracking ? this.gate * TRACKING_GATE_RATIO : this.gate)) {
+      this.tracking = false;
       this.noiseFloor = this.noiseFloor * 0.95 + rms * 0.05;
-      this.gate = Math.min(MAX_GATE, Math.max(MIN_GATE, this.noiseFloor * 2.5));
+      this.gate = Math.min(MAX_GATE, Math.max(MIN_GATE, this.noiseFloor * 2));
       this.post(false, 0, 0, rms);
       return;
     }
@@ -168,6 +173,7 @@ class PitchProcessor extends AudioWorkletProcessor {
       cmnd[lag] = running > 1e-12 ? (difference[lag] * lag) / running : 1;
     }
 
+    // First dip below the threshold wins: it is the shortest period that fits.
     let bestLag = -1;
     for (let candidate = this.minLag; candidate <= maxLag; candidate += 1) {
       if (cmnd[candidate] < YIN_THRESHOLD) {
@@ -183,9 +189,18 @@ class PitchProcessor extends AudioWorkletProcessor {
         if (cmnd[candidate] < cmnd[bestLag]) bestLag = candidate;
       }
       if (cmnd[bestLag] > YIN_FALLBACK_THRESHOLD) {
+        this.tracking = false;
         this.post(false, 0, 0, rms);
         return;
       }
+    }
+
+    // A weak fundamental can make the half-period dip win the race. When that
+    // dip is only mediocre while the one an octave below is excellent, the
+    // longer period is the real one.
+    if (bestLag * 2 <= maxLag && cmnd[bestLag] > 0.1 && cmnd[bestLag * 2] < 0.05) {
+      bestLag *= 2;
+      while (bestLag + 1 <= maxLag && cmnd[bestLag + 1] < cmnd[bestLag]) bestLag += 1;
     }
 
     const before = cmnd[bestLag - 1];
@@ -204,10 +219,12 @@ class PitchProcessor extends AudioWorkletProcessor {
     const clarity = 1 - peak;
 
     if (clarity < MIN_CLARITY || frequency < MIN_FREQUENCY || frequency > MAX_FREQUENCY) {
+      this.tracking = false;
       this.post(false, 0, clarity, rms);
       return;
     }
 
+    this.tracking = true;
     this.post(true, frequency, clarity, rms);
   }
 

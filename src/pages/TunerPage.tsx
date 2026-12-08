@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Play, Square } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
-import { usePitchCapture } from "../hooks/usePitchCapture";
+import { useMicrophone } from "../microphone/MicrophoneProvider";
 import { playTone, resumeAudio } from "../audio/engine";
 import { useI18n } from "../i18n";
 import { noteNameForMidi } from "../music/fretboard";
@@ -15,7 +15,7 @@ const METER_CENTS = 50;
 
 export function TunerPage() {
   const { t, language } = useI18n();
-  const microphone = usePitchCapture();
+  const microphone = useMicrophone();
   const historyRef = useRef<number[]>([]);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [frequency, setFrequency] = useState<number | null>(null);

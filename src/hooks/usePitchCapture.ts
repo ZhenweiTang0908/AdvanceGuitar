@@ -21,18 +21,32 @@ export interface PitchCaptureResult {
   stablePitch: DetectedPitch | null;
   consumeStablePitch: () => void;
   suppressDetection: (durationMs: number) => void;
+  /** True while detection is muted on purpose, e.g. while a reference note plays. */
+  suppressed: boolean;
 }
 
 const WORKLET_NAME = "pitch-worklet";
-/** Consecutive frames within STABLE_CENTS of each other before a note counts. */
-const STABLE_FRAMES = 3;
-const STABLE_CENTS = 60;
+/**
+ * Frames a note has to stay within STABLE_CENTS of the frame that started the
+ * run. Comparing against the anchor instead of the previous frame rejects
+ * speech, whose pitch glides, while a steady string passes.
+ */
+const STABLE_FRAMES = 8;
+const STABLE_CENTS = 30;
 /** Frames without pitch after which the readout and stable note are cleared. */
 const CLEAR_AFTER_SILENT_FRAMES = 2;
 /** The frame rate is ~47 Hz; refresh the readout at ~15 Hz to spare React. */
 const UI_REFRESH_MS = 66;
-/** A held note is allowed to re-trigger after this long, even without a gap. */
-const REARM_TIMEOUT_MS = 1200;
+/** Last-resort re-arm; a new pluck or a gap normally clears this first. */
+const REARM_TIMEOUT_MS = 10_000;
+/** The level has to fall this far from the note's peak before a rise counts as a new pluck. */
+const REARM_DROP_RATIO = 0.8;
+/** A level jump this large after the drop means the string was plucked again. */
+const PLUCK_RISE_RATIO = 2.5;
+/** A rise this soon after a note was consumed is still that note's own attack. */
+const REARM_RISE_GRACE_MS = 150;
+/** Remembers that the player wants the microphone on, so it reopens on the next visit. */
+const AUTO_START_KEY = "advance-guitar:microphone:v1";
 
 function centsBetween(left: number, right: number): number {
   return Math.abs(1200 * Math.log2(left / right));
@@ -44,11 +58,14 @@ export function usePitchCapture(): PitchCaptureResult {
   const [pitch, setPitch] = useState<DetectedPitch | null>(null);
   const [stablePitch, setStablePitch] = useState<DetectedPitch | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [suppressed, setSuppressed] = useState(false);
+  const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const nodeRef = useRef<AudioWorkletNode | null>(null);
   const requestIdRef = useRef(0);
+  const runningRef = useRef(false);
 
   const suppressedUntilRef = useRef(0);
   const silentFramesRef = useRef(0);
@@ -57,9 +74,11 @@ export function usePitchCapture(): PitchCaptureResult {
   const stableRef = useRef(false);
   const lastUiRef = useRef(0);
   const lastPitchRef = useRef<DetectedPitch | null>(null);
+  const lastRmsRef = useRef(0);
   const rearmPendingRef = useRef(false);
   const rearmAtRef = useRef(0);
-  const rearmPitchRef = useRef<DetectedPitch | null>(null);
+  const rearmPeakRef = useRef(0);
+  const rearmDroppedRef = useRef(false);
 
   const resetTracking = useCallback(() => {
     silentFramesRef.current = 0;
@@ -68,6 +87,9 @@ export function usePitchCapture(): PitchCaptureResult {
     stableRef.current = false;
     lastUiRef.current = 0;
     lastPitchRef.current = null;
+    lastRmsRef.current = 0;
+    rearmPeakRef.current = 0;
+    rearmDroppedRef.current = false;
     rearmPendingRef.current = false;
   }, []);
 
@@ -88,6 +110,15 @@ export function usePitchCapture(): PitchCaptureResult {
     void contextRef.current?.close();
     contextRef.current = null;
 
+    if (runningRef.current) localStorage.removeItem(AUTO_START_KEY);
+    runningRef.current = false;
+
+    if (suppressTimerRef.current) {
+      clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
+    setSuppressed(false);
+
     resetTracking();
     setState("idle");
     setPitch(null);
@@ -95,6 +126,8 @@ export function usePitchCapture(): PitchCaptureResult {
   }, [resetTracking]);
 
   const start = useCallback(async () => {
+    if (runningRef.current) return;
+
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !("audioWorklet" in AudioContext.prototype)) {
       setState("unsupported");
       setError(t("micRequirements"));
@@ -152,14 +185,30 @@ export function usePitchCapture(): PitchCaptureResult {
         if (!detected) return;
         lastPitchRef.current = detected;
 
-        // A note that was just used as an answer must be released (or changed)
-        // before it can count again, otherwise holding one string fills a whole
-        // repeated-note phrase.
+        const rms = frame.rms;
+
+        // A note that was just used as an answer must be released, or clearly
+        // played again, before it can count twice. Only a new attack or a gap
+        // re-arms: the detector can briefly hop to a harmonic or subharmonic
+        // while the same string rings, and that must not become a new note.
         if (rearmPendingRef.current) {
-          const reference = rearmPitchRef.current;
-          const changed = !reference || centsBetween(detected.frequency, reference.frequency) > STABLE_CENTS;
-          if (!changed && now - rearmAtRef.current < REARM_TIMEOUT_MS) return;
-          rearmPendingRef.current = false;
+          const elapsed = now - rearmAtRef.current;
+          if (elapsed >= REARM_TIMEOUT_MS) {
+            rearmPendingRef.current = false;
+          } else {
+            if (rms > rearmPeakRef.current) rearmPeakRef.current = rms;
+            if (rms < rearmPeakRef.current * REARM_DROP_RATIO) rearmDroppedRef.current = true;
+            const rose = rms > lastRmsRef.current * PLUCK_RISE_RATIO;
+            if (rose && (rearmDroppedRef.current || elapsed > REARM_RISE_GRACE_MS)) rearmPendingRef.current = false;
+          }
+        }
+        lastRmsRef.current = rms;
+
+        // The live readout must keep working while a note rings, even after it
+        // was used as an answer; only the stable signal below is gated.
+        if (now - lastUiRef.current >= UI_REFRESH_MS) {
+          lastUiRef.current = now;
+          setPitch(detected);
         }
 
         const candidate = candidateRef.current;
@@ -168,17 +217,14 @@ export function usePitchCapture(): PitchCaptureResult {
           candidateFramesRef.current = 1;
           stableRef.current = false;
         } else {
-          candidateRef.current = detected;
+          // Keep the anchor: a note that drifts away from where it started is
+          // not the same steady note any more.
           candidateFramesRef.current += 1;
           if (!stableRef.current && candidateFramesRef.current >= STABLE_FRAMES) {
+            if (rearmPendingRef.current) return;
             stableRef.current = true;
             setStablePitch(detected);
           }
-        }
-
-        if (now - lastUiRef.current >= UI_REFRESH_MS) {
-          lastUiRef.current = now;
-          setPitch(detected);
         }
       };
 
@@ -198,6 +244,8 @@ export function usePitchCapture(): PitchCaptureResult {
       streamRef.current = stream;
       contextRef.current = context;
       nodeRef.current = node;
+      runningRef.current = true;
+      localStorage.setItem(AUTO_START_KEY, "on");
       resetTracking();
       setState("listening");
     } catch (caught) {
@@ -216,7 +264,8 @@ export function usePitchCapture(): PitchCaptureResult {
   const consumeStablePitch = useCallback(() => {
     rearmPendingRef.current = true;
     rearmAtRef.current = performance.now();
-    rearmPitchRef.current = candidateRef.current ?? lastPitchRef.current;
+    rearmPeakRef.current = lastRmsRef.current;
+    rearmDroppedRef.current = false;
     stableRef.current = false;
     candidateRef.current = null;
     candidateFramesRef.current = 0;
@@ -229,9 +278,29 @@ export function usePitchCapture(): PitchCaptureResult {
     resetTracking();
     setPitch(null);
     setStablePitch(null);
+
+    setSuppressed(true);
+    if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = setTimeout(() => setSuppressed(false), durationMs);
   }, [resetTracking]);
+
+  // Reopen the microphone on the first interaction when the player left it on.
+  // Capture is only allowed after a gesture, so this cannot run at load time.
+  useEffect(() => {
+    if (localStorage.getItem(AUTO_START_KEY) !== "on") return;
+
+    const arm = () => {
+      void start();
+    };
+    window.addEventListener("pointerdown", arm, { once: true, capture: true });
+    window.addEventListener("keydown", arm, { once: true, capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", arm, { capture: true });
+      window.removeEventListener("keydown", arm, { capture: true });
+    };
+  }, [start]);
 
   useEffect(() => stop, [stop]);
 
-  return { state, pitch, stablePitch, error, start, stop, consumeStablePitch, suppressDetection };
+  return { state, pitch, stablePitch, error, start, stop, consumeStablePitch, suppressDetection, suppressed };
 }

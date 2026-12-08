@@ -1,14 +1,14 @@
 import { Mic, RotateCcw, SlidersHorizontal, Volume2 } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { useProgress } from "../progress/ProgressProvider";
-import { usePitchCapture } from "../hooks/usePitchCapture";
+import { useMicrophone } from "../microphone/MicrophoneProvider";
 import { frequencyForName } from "../types/music";
 import { useI18n, type MessageKey } from "../i18n";
 
 export function SettingsPage() {
   const { t, language, setLanguage } = useI18n();
   const { snapshot, updateSettings, resetProgress } = useProgress();
-  const microphone = usePitchCapture();
+  const microphone = useMicrophone();
   const aFrequency = frequencyForName("A");
   const centsOff = microphone.pitch ? Math.round(1200 * Math.log2(microphone.pitch.frequency / aFrequency)) : null;
 
