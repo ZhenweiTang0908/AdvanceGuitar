@@ -11,6 +11,7 @@ const ProgressPage = lazy(() => import("./pages/ProgressPage").then((m) => ({ de
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const FretboardPage = lazy(() => import("./pages/FretboardPage").then((m) => ({ default: m.FretboardPage })));
 const TunerPage = lazy(() => import("./pages/TunerPage").then((m) => ({ default: m.TunerPage })));
+const ChordCheckPage = lazy(() => import("./pages/ChordCheckPage").then((m) => ({ default: m.ChordCheckPage })));
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="fretboard" element={<FretboardPage />} />
         <Route path="tuner" element={<TunerPage />} />
+        <Route path="chord-check" element={<ChordCheckPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

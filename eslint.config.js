@@ -23,7 +23,7 @@ export default tseslint.config(
   },
   {
     // Runs inside AudioWorkletGlobalScope, which has its own globals.
-    files: ["src/audio/pitch/pitch-worklet.js"],
+    files: ["src/audio/pitch/pitch-worklet.js", "src/audio/chord/chord-analysis.js"],
     languageOptions: {
       ecmaVersion: 2023,
       globals: { AudioWorkletProcessor: "readonly", registerProcessor: "readonly", sampleRate: "readonly" },

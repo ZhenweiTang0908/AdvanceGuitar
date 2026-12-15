@@ -41,12 +41,13 @@ describe("application routes", () => {
 
   it("opens the first-stage curriculum route", async () => {
     renderAt("/stage/1");
-    expect(await screen.findByRole("heading", { name: "Connect sound to a small area of the fretboard" })).toBeInTheDocument();
+    // The route is code-split, so the chunk has to load before the page renders.
+    expect(await screen.findByRole("heading", { name: "Connect sound to a small area of the fretboard" }, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it("links to the next day and shows no reflection form", async () => {
     renderAt("/day/1");
-    expect(await screen.findByRole("link", { name: /Next day/ })).toHaveAttribute("href", "/day/2");
+    expect(await screen.findByRole("link", { name: /Next day/ }, { timeout: 3000 })).toHaveAttribute("href", "/day/2");
     expect(screen.queryByRole("button", { name: "Save notes" })).not.toBeInTheDocument();
   });
 });

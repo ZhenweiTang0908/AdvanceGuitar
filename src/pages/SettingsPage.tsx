@@ -1,8 +1,10 @@
-import { Mic, RotateCcw, SlidersHorizontal, Volume2 } from "lucide-react";
+import { Download, Mic, RotateCcw, SlidersHorizontal, Volume2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { useProgress } from "../progress/ProgressProvider";
 import { useMicrophone } from "../microphone/MicrophoneProvider";
 import { frequencyForName } from "../types/music";
+import { chordSession, downloadChordSession } from "../audio/chord/chordSession";
 import { useI18n, type MessageKey } from "../i18n";
 
 export function SettingsPage() {
@@ -68,6 +70,16 @@ export function SettingsPage() {
           <div className="button-row">
             <button className="button button--primary" type="button" onClick={() => void microphone.start()} disabled={microphone.state === "requesting" || microphone.state === "listening"}><Mic size={17} />{t("startCalibration")}</button>
             <button className="button button--secondary" type="button" onClick={microphone.stop} disabled={microphone.state !== "listening"}>{t("stop")}</button>
+          </div>
+        </section>
+
+        <section className="panel settings-section settings-section--wide">
+          <div className="panel__heading"><div><strong>{t("chordDetection")}</strong><span>{t("chordDetectionHint")}</span></div><Mic aria-hidden="true" size={19} /></div>
+          <div className="button-row">
+            <Link className="button button--secondary" to="/chord-check">{t("openChordCheck")}</Link>
+            <button className="button button--quiet" type="button" onClick={downloadChordSession} disabled={chordSession().length === 0}>
+              <Download size={16} />{t("chordCheckExport")} ({chordSession().length})
+            </button>
           </div>
         </section>
 

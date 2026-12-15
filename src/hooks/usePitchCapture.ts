@@ -1,9 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import workletUrl from "../audio/pitch/pitch-worklet.js?url";
+import chordWorkletUrl from "../audio/chord/chord-analysis.js?url";
 import { toDetectedPitch, type DetectedPitch } from "../audio/pitchDetection";
+import { ChordFrameTracker, type ChordEstimate, type ChordFrame } from "../audio/chord/chordFrames";
+import type { ChordQuality } from "../types/music";
 import { useI18n } from "../i18n";
 
 export type MicrophoneState = "idle" | "requesting" | "listening" | "unsupported" | "denied" | "error";
+
+/** What the chord detector is hearing right now, decided or not. */
+export interface ChordReading {
+  active: boolean;
+  /** False while the window still contains the attack of the strum. */
+  fresh: boolean;
+  decided: boolean;
+  quality: ChordQuality | null;
+  rootPitchClass: number | null;
+  score: number;
+  margin: number;
+  /** MIDI numbers of the tones it picked out. */
+  notes: readonly number[];
+  rms: number;
+}
 
 interface PitchFrame {
   voiced: boolean;
@@ -21,11 +39,17 @@ export interface PitchCaptureResult {
   stablePitch: DetectedPitch | null;
   consumeStablePitch: () => void;
   suppressDetection: (durationMs: number) => void;
+  /** The quality a strum spelled, once several frames agreed on it. */
+  chord: ChordEstimate | null;
+  consumeChord: () => void;
+  /** Live view of the detector, including frames it could not name. */
+  chordReading: ChordReading | null;
   /** True while detection is muted on purpose, e.g. while a reference note plays. */
   suppressed: boolean;
 }
 
 const WORKLET_NAME = "pitch-worklet";
+const CHORD_WORKLET_NAME = "chord-worklet";
 /**
  * Frames a note has to stay within STABLE_CENTS of the frame that started the
  * run. Comparing against the anchor instead of the previous frame rejects
@@ -57,6 +81,8 @@ export function usePitchCapture(): PitchCaptureResult {
   const [state, setState] = useState<MicrophoneState>("idle");
   const [pitch, setPitch] = useState<DetectedPitch | null>(null);
   const [stablePitch, setStablePitch] = useState<DetectedPitch | null>(null);
+  const [chord, setChord] = useState<ChordEstimate | null>(null);
+  const [chordReading, setChordReading] = useState<ChordReading | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [suppressed, setSuppressed] = useState(false);
   const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,6 +90,8 @@ export function usePitchCapture(): PitchCaptureResult {
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const nodeRef = useRef<AudioWorkletNode | null>(null);
+  const chordNodeRef = useRef<AudioWorkletNode | null>(null);
+  const chordTrackerRef = useRef<ChordFrameTracker | null>(null);
   const requestIdRef = useRef(0);
   const runningRef = useRef(false);
 
@@ -79,6 +107,7 @@ export function usePitchCapture(): PitchCaptureResult {
   const rearmAtRef = useRef(0);
   const rearmPeakRef = useRef(0);
   const rearmDroppedRef = useRef(false);
+  const lastChordUiRef = useRef(0);
 
   const resetTracking = useCallback(() => {
     silentFramesRef.current = 0;
@@ -91,6 +120,8 @@ export function usePitchCapture(): PitchCaptureResult {
     rearmPeakRef.current = 0;
     rearmDroppedRef.current = false;
     rearmPendingRef.current = false;
+    lastChordUiRef.current = 0;
+    chordTrackerRef.current?.reset();
   }, []);
 
   const stop = useCallback(() => {
@@ -103,6 +134,14 @@ export function usePitchCapture(): PitchCaptureResult {
       node.disconnect();
     }
     nodeRef.current = null;
+
+    const chordNode = chordNodeRef.current;
+    if (chordNode) {
+      chordNode.port.onmessage = null;
+      chordNode.port.close();
+      chordNode.disconnect();
+    }
+    chordNodeRef.current = null;
 
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
@@ -123,6 +162,8 @@ export function usePitchCapture(): PitchCaptureResult {
     setState("idle");
     setPitch(null);
     setStablePitch(null);
+    setChord(null);
+    setChordReading(null);
   }, [resetTracking]);
 
   const start = useCallback(async () => {
@@ -154,6 +195,7 @@ export function usePitchCapture(): PitchCaptureResult {
       context = new AudioContext({ latencyHint: "interactive" });
       await context.resume();
       await context.audioWorklet.addModule(workletUrl);
+      await context.audioWorklet.addModule(chordWorkletUrl);
       if (requestId !== requestIdRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         await context.close();
@@ -231,6 +273,34 @@ export function usePitchCapture(): PitchCaptureResult {
       const node = new AudioWorkletNode(context, WORKLET_NAME);
       node.port.onmessage = (event: MessageEvent<PitchFrame>) => handleFrame(event.data);
 
+      // The chord detector runs alongside the pitch detector on the same
+      // stream. It is a separate node so the tuner path is unaffected.
+      const chordTracker = chordTrackerRef.current ?? new ChordFrameTracker();
+      chordTrackerRef.current = chordTracker;
+      const chordNode = new AudioWorkletNode(context, CHORD_WORKLET_NAME);
+      chordNode.port.onmessage = (event: MessageEvent<ChordFrame>) => {
+        const now = performance.now();
+        if (now < suppressedUntilRef.current) return;
+        const frame = event.data;
+        // The tracker sees every frame; the React readout is throttled like the
+        // pitch readout so a running mic does not re-render the app at ~47 Hz.
+        const estimate = chordTracker.push(frame);
+        if (estimate) setChord(estimate);
+        if (now - lastChordUiRef.current < UI_REFRESH_MS) return;
+        lastChordUiRef.current = now;
+        setChordReading({
+          active: frame.active,
+          fresh: Boolean(frame.fresh),
+          decided: Boolean(frame.decided),
+          quality: frame.quality ?? null,
+          rootPitchClass: frame.rootPitchClass ?? null,
+          score: frame.score ?? 0,
+          margin: frame.margin ?? 0,
+          notes: (frame.notes ?? []).map((note) => note.midi),
+          rms: frame.rms,
+        });
+      };
+
       // An AudioWorkletNode is only pulled while it reaches the destination.
       // Route it through a muted gain so it keeps running without being heard.
       const silentOutput = context.createGain();
@@ -238,12 +308,15 @@ export function usePitchCapture(): PitchCaptureResult {
 
       const source = context.createMediaStreamSource(stream);
       source.connect(node);
+      source.connect(chordNode);
       node.connect(silentOutput);
+      chordNode.connect(silentOutput);
       silentOutput.connect(context.destination);
 
       streamRef.current = stream;
       contextRef.current = context;
       nodeRef.current = node;
+      chordNodeRef.current = chordNode;
       runningRef.current = true;
       localStorage.setItem(AUTO_START_KEY, "on");
       resetTracking();
@@ -272,12 +345,21 @@ export function usePitchCapture(): PitchCaptureResult {
     setStablePitch(null);
   }, []);
 
+  /** Called once the chord has been graded, so the next strum can be heard. */
+  const consumeChord = useCallback(() => {
+    chordTrackerRef.current?.consume();
+    setChord(null);
+  }, []);
+
   const suppressDetection = useCallback((durationMs: number) => {
     suppressedUntilRef.current = performance.now() + durationMs;
     nodeRef.current?.port.postMessage({ type: "reset" });
+    chordNodeRef.current?.port.postMessage({ type: "reset" });
     resetTracking();
     setPitch(null);
     setStablePitch(null);
+    setChord(null);
+    setChordReading(null);
 
     setSuppressed(true);
     if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
@@ -302,5 +384,5 @@ export function usePitchCapture(): PitchCaptureResult {
 
   useEffect(() => stop, [stop]);
 
-  return { state, pitch, stablePitch, error, start, stop, consumeStablePitch, suppressDetection, suppressed };
+  return { state, pitch, stablePitch, chord, chordReading, error, start, stop, consumeStablePitch, consumeChord, suppressDetection, suppressed };
 }
