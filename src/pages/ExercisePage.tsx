@@ -3,17 +3,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { MascotPicko } from "../components/MascotPicko";
 import { Fretboard } from "../components/Fretboard";
-import { playChord, playFeedbackSound, playTimedSequence, playTone, resumeAudio } from "../audio/engine";
+import { playChord, playFeedbackSound, playSequence, playTimedSequence, playTone, resumeAudio } from "../audio/engine";
 import { isWithinTolerance } from "../audio/pitchDetection";
-import { noteNameForMidi, type FretPosition } from "../music/fretboard";
+import { noteNameForMidi, pitchClassName, type FretPosition } from "../music/fretboard";
+import { matchesPitchClassSequence } from "../music/chords";
 import { PageHeader } from "../components/PageHeader";
 import { getExercise } from "../data/exercises";
 import { buildChordQuestions, buildFretboardQuestions, buildNoteQuestions, buildPhraseQuestions } from "../data/questions";
+import { buildArpeggioQuestions, buildQualityQuestions } from "../data/harmony";
+import { EXERCISE_TITLE, QUALITY_LABEL, SKILL_LABEL } from "../data/skillLabels";
+import { recordChord } from "../audio/chord/chordSession";
 import type { PitchCaptureResult } from "../hooks/usePitchCapture";
 import { useMicrophone } from "../microphone/MicrophoneProvider";
 import { useMicrophoneSpaceToggle } from "../hooks/useMicrophoneSpaceToggle";
 import { useScreenWakeLock } from "../hooks/useScreenWakeLock";
-import { midiForRootName, noteByName, PITCH_NOTES, type NoteName } from "../types/music";
+import { midiForRootName, noteByName, PITCH_NOTES, type ChordQuality, type NoteName } from "../types/music";
 import type { ExerciseDefinition } from "../types/curriculum";
 import { useProgress } from "../progress/ProgressProvider";
 import { nextExerciseForDay } from "../progress/selectors";
@@ -72,7 +76,9 @@ function ExerciseSession() {
   const [roundScores, setRoundScores] = useState<boolean[]>(resumed?.scores ?? []);
   const microphone = useMicrophone();
   useScreenWakeLock();
-  const supportsMicrophone = exercise?.skill === "ear" || exercise?.skill === "phrase";
+  // Harmony drills are day-independent, so they have no day to report to.
+  const supportsMicrophone = exercise?.skill === "ear" || exercise?.skill === "phrase"
+    || (exercise?.skill === "harmony" && (exercise.harmony?.mode === "arpeggio" || exercise.harmony?.mode === "strum"));
 
   useMicrophoneSpaceToggle({
     enabled: Boolean(exercise && supportsMicrophone && snapshot.settings.answerMode === "microphone"),
@@ -84,9 +90,12 @@ function ExerciseSession() {
   if (!exercise) {
     return <Navigate to="/library" replace />;
   }
-  const exerciseTitle = exercise.skill === "ear" ? t("skillEar")
-    : exercise.skill === "phrase" ? (exercise.day >= 20 ? t("sixNotePhrases") : t("skillPhrase"))
-    : exercise.skill === "fretboard" ? t("skillFretboard") : t("skillChord");
+  const titleKey = EXERCISE_TITLE[exercise.id];
+  const exerciseTitle = titleKey ? t(titleKey)
+    : exercise.skill === "ear" ? t(SKILL_LABEL.ear)
+    : exercise.skill === "phrase" ? (exercise.day >= 20 ? t("sixNotePhrases") : t(SKILL_LABEL.phrase))
+    : exercise.skill === "fretboard" ? t(SKILL_LABEL.fretboard)
+    : exercise.skill === "harmony" ? t(SKILL_LABEL.harmony) : t(SKILL_LABEL.chord);
 
   function handleRound(outcome: RoundOutcome) {
     if (outcome.correct) {
@@ -134,7 +143,7 @@ function ExerciseSession() {
   return (
     <div className="page exercise-page">
       <PageHeader
-        eyebrow={t("weekDay", { week: Math.ceil(exercise.day / 7), day: exercise.day })}
+        eyebrow={exercise.day > 0 ? t("weekDay", { week: Math.ceil(exercise.day / 7), day: exercise.day }) : t(SKILL_LABEL.harmony)}
         title={exerciseTitle}
         actions={<Link className="button button--secondary" to={contextDay > 0 ? `/day/${contextDay}` : "/library"}><ArrowLeft size={16} />{t("goBack")}</Link>}
       />
@@ -199,6 +208,15 @@ function ExerciseRound({ exercise, roundIndex, onRound, microphone }: { exercise
   if (exercise.skill === "ear") return <NoteRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} microphone={microphone} />;
   if (exercise.skill === "phrase") return <PhraseRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} microphone={microphone} />;
   if (exercise.skill === "fretboard") return <FretboardRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} />;
+  if (exercise.skill === "harmony") {
+    if (exercise.harmony?.mode === "arpeggio") {
+      return <ArpeggioRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} microphone={microphone} />;
+    }
+    if (exercise.harmony?.mode === "strum") {
+      return <StrumRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} microphone={microphone} />;
+    }
+    return <QualityRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} microphone={microphone} />;
+  }
   return <ChordRound exercise={exercise} roundIndex={roundIndex} onRound={onRound} />;
 }
 
@@ -617,6 +635,492 @@ function ChordRound({ exercise, roundIndex, onRound }: { exercise: ExerciseDefin
       <div className="practice-footer">
         <span>{t("keyInstructions", { count: attempts })}</span>
       </div>
+    </section>
+  );
+}
+
+function QualityRound({ exercise, roundIndex, onRound, microphone }: { exercise: ExerciseDefinition; roundIndex: number; onRound: (outcome: RoundOutcome) => void; microphone: PitchCaptureResult }) {
+  const { t, language } = useI18n();
+  const questions = useMemo(() => buildQualityQuestions(exercise, language), [exercise, language]);
+  const question = questions[roundIndex];
+  const [attempts, setAttempts] = useState(0);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+
+  useEffect(() => {
+    setAttempts(0);
+    setFeedback(null);
+    setRevealed(false);
+  }, [question.id]);
+
+  // The chord has to sound on its own: the player's hands are on the guitar.
+  const autoPlayedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (autoPlayedRef.current === question.id) return;
+    autoPlayedRef.current = question.id;
+    if (!("AudioContext" in window)) return;
+    void playChordBlock();
+  }, [question.id]);
+
+  async function playChordBlock() {
+    await resumeAudio();
+    microphone.suppressDetection(1_200);
+    playChord(question.voicing, "piano", 1.1, 0.05);
+  }
+
+  async function playChordArpeggio() {
+    await resumeAudio();
+    // Spreading the chord out is the usual scaffold for hearing the third.
+    const duration = playSequence(question.voicing, "piano", 0.6, 0.05);
+    microphone.suppressDetection(duration * 1_000 + 400);
+  }
+
+  function answer(choice: ChordQuality) {
+    if (revealed) return;
+    if (choice === question.quality) {
+      onRound({ correct: true, attempts: attempts + 1 });
+      return;
+    }
+    setAttempts(attempts + 1);
+    setFeedback(t("qualityWrong", { choice: t(QUALITY_LABEL[choice]) }));
+  }
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.repeat
+        || event.defaultPrevented
+        || event.altKey
+        || event.ctrlKey
+        || event.metaKey
+        || (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName)))
+      ) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "r") {
+        event.preventDefault();
+        void playChordBlock();
+      } else if (key === "a") {
+        event.preventDefault();
+        void playChordArpeggio();
+      } else if (key >= "1" && key <= "9") {
+        const index = parseInt(key, 10) - 1;
+        if (index < question.choices.length) {
+          event.preventDefault();
+          answer(question.choices[index]);
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [question.choices, question.quality, attempts, revealed]);
+
+  return (
+    <section className="practice-panel panel">
+      <div className="practice-panel__header">
+        <div><p className="eyebrow">{t(EXERCISE_TITLE[exercise.id])}</p><h2>{t("qualityPrompt")}</h2></div>
+        <div className="button-row">
+          <button className="button button--quiet" type="button" onClick={() => void playChordArpeggio()}>
+            {t("playArpeggio")} <span className="keycap-badge">A</span>
+          </button>
+          <button className="button button--primary" type="button" onClick={() => void playChordBlock()}>
+            <Headphones size={17} />{t("qualityReference")} <span className="keycap-badge keycap-badge--inverse">R</span>
+          </button>
+        </div>
+      </div>
+      <p className="practice-instruction">{t("qualityInstruction")}</p>
+      <div className="choice-answer-grid">
+        {question.choices.map((quality, index) => (
+          <button className="choice-button" type="button" key={quality} onClick={() => answer(quality)}>
+            <span className="choice-button__keycap">{index + 1}</span>
+            {t(QUALITY_LABEL[quality])}
+          </button>
+        ))}
+      </div>
+      {feedback ? <p className="inline-feedback" role="status">{feedback} {t("triedCount", { count: attempts })}.</p> : null}
+      {revealed ? <p className="inline-feedback inline-feedback--answer">{t("qualityAnswer", { symbol: question.symbol })}</p> : null}
+      <div className="practice-footer">
+        <span>{t("triedCount", { count: attempts })}</span>
+        {revealed ? (
+          <button className="button button--primary" type="button" onClick={() => onRound({ correct: false, attempts: Math.max(attempts, 1) })}>{t("continueLabel")}</button>
+        ) : (
+          <button className="button button--quiet" type="button" onClick={() => setRevealed(true)}>{t("revealAnswer")}</button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function StrumRound({ exercise, roundIndex, onRound, microphone }: { exercise: ExerciseDefinition; roundIndex: number; onRound: (outcome: RoundOutcome) => void; microphone: PitchCaptureResult }) {
+  const { t, language } = useI18n();
+  const questions = useMemo(() => buildQualityQuestions(exercise, language), [exercise, language]);
+  const question = questions[roundIndex];
+  const { snapshot } = useProgress();
+  const microphoneMode = snapshot.settings.answerMode === "microphone";
+  const [attempts, setAttempts] = useState(0);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [heard, setHeard] = useState<ChordQuality | null>(null);
+  const { chord, chordReading, consumeChord } = microphone;
+  const missedSinceRef = useRef<number | null>(null);
+  const missedLoggedRef = useRef(false);
+
+  useEffect(() => {
+    setAttempts(0);
+    setFeedback(null);
+    setRevealed(false);
+    setHeard(null);
+  }, [question.id]);
+
+  // A chord detected before this round began (while another page was open)
+  // must not answer it; only a fresh estimate counts.
+  const staleChordRef = useRef(chord);
+  useEffect(() => {
+    if (microphoneMode) consumeChord();
+  }, [consumeChord, microphoneMode, question.id]);
+
+  const autoPlayedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (autoPlayedRef.current === question.id) return;
+    autoPlayedRef.current = question.id;
+    if (!("AudioContext" in window)) return;
+    void playChordBlock();
+  }, [question.id]);
+
+  // A strum the detector cannot name is not graded at all: the player is asked
+  // to strum again instead of being told they are wrong. It is still logged,
+  // because otherwise the measurement would never see the cases the detector
+  // silently refused.
+  useEffect(() => {
+    const reading = chordReading;
+    if (!microphoneMode || revealed) return;
+    if (!reading || !reading.active) {
+      missedSinceRef.current = null;
+      missedLoggedRef.current = false;
+      return;
+    }
+    if (reading.decided) {
+      missedSinceRef.current = null;
+      missedLoggedRef.current = false;
+      return;
+    }
+
+    const now = performance.now();
+    missedSinceRef.current ??= now;
+    if (missedLoggedRef.current || now - missedSinceRef.current < 900) return;
+    missedLoggedRef.current = true;
+    recordChord({
+      at: new Date().toISOString(),
+      kind: "graded",
+      heard: null,
+      target: question.quality,
+      rootPitchClass: null,
+      score: reading.score,
+      margin: reading.margin,
+      notes: reading.notes,
+      correct: false,
+    });
+  }, [chordReading, microphoneMode, question.quality, revealed]);
+
+  useEffect(() => {
+    if (!microphoneMode || revealed || !chord || chord === staleChordRef.current) return;
+    consumeChord();
+    setHeard(chord.quality);
+    const correct = chord.quality === question.quality;
+    recordChord({
+      at: new Date().toISOString(),
+      kind: "graded",
+      heard: chord.quality,
+      target: question.quality,
+      rootPitchClass: chord.rootPitchClass,
+      score: chord.score,
+      margin: chord.margin,
+      notes: chord.notes,
+      correct,
+    });
+    if (correct) {
+      onRound({ correct: true, attempts: attempts + 1 });
+      return;
+    }
+    setAttempts(attempts + 1);
+    setFeedback(t("strumWrong", { choice: t(QUALITY_LABEL[chord.quality]) }));
+  }, [attempts, chord, consumeChord, microphoneMode, onRound, question.quality, revealed, t]);
+
+  async function playChordBlock() {
+    await resumeAudio();
+    microphone.suppressDetection(1_200);
+    playChord(question.voicing, "piano", 1.1, 0.05);
+  }
+
+  async function playChordArpeggio() {
+    await resumeAudio();
+    const duration = playSequence(question.voicing, "piano", 0.6, 0.05);
+    microphone.suppressDetection(duration * 1_000 + 400);
+  }
+
+  function answer(choice: ChordQuality) {
+    if (revealed) return;
+    if (choice === question.quality) {
+      onRound({ correct: true, attempts: attempts + 1 });
+      return;
+    }
+    setAttempts(attempts + 1);
+    setFeedback(t("qualityWrong", { choice: t(QUALITY_LABEL[choice]) }));
+  }
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.repeat
+        || event.defaultPrevented
+        || event.altKey
+        || event.ctrlKey
+        || event.metaKey
+        || (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName)))
+      ) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "r") {
+        event.preventDefault();
+        void playChordBlock();
+      } else if (key === "a") {
+        event.preventDefault();
+        void playChordArpeggio();
+      } else if (!microphoneMode && key >= "1" && key <= "9") {
+        const index = parseInt(key, 10) - 1;
+        if (index < question.choices.length) {
+          event.preventDefault();
+          answer(question.choices[index]);
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [attempts, feedback, microphoneMode, question.choices, question.quality, revealed]);
+
+  return (
+    <section className="practice-panel panel">
+      <div className="practice-panel__header">
+        <div><p className="eyebrow">{t(EXERCISE_TITLE[exercise.id])}</p><h2>{t("strumPrompt")}</h2></div>
+        <div className="button-row">
+          <button className="button button--quiet" type="button" onClick={() => void playChordArpeggio()}>
+            {t("playArpeggio")} <span className="keycap-badge">A</span>
+          </button>
+          <button className="button button--primary" type="button" onClick={() => void playChordBlock()}>
+            <Headphones size={17} />{t("qualityReference")} <span className="keycap-badge keycap-badge--inverse">R</span>
+          </button>
+        </div>
+      </div>
+      <p className="practice-instruction">{microphoneMode ? t("strumInstruction") : t("strumManualInstruction")}</p>
+      {microphoneMode ? null : (
+        <div className="choice-answer-grid">
+          {question.choices.map((quality, index) => (
+            <button className="choice-button" type="button" key={quality} onClick={() => answer(quality)}>
+              <span className="choice-button__keycap">{index + 1}</span>
+              {t(QUALITY_LABEL[quality])}
+            </button>
+          ))}
+        </div>
+      )}
+      {feedback ? <p className="inline-feedback" role="status">{feedback} {t("triedCount", { count: attempts })}.</p> : null}
+      {revealed ? <p className="inline-feedback inline-feedback--answer">{t("strumAnswer", { symbol: question.symbol, quality: t(QUALITY_LABEL[question.quality]) })}</p> : null}
+      <div className="practice-footer">
+        <span>{t("triedCount", { count: attempts })}</span>
+        {revealed ? (
+          <button className="button button--primary" type="button" onClick={() => onRound({ correct: false, attempts: Math.max(attempts, 1) })}>{t("continueLabel")}</button>
+        ) : (
+          <button className="button button--quiet" type="button" onClick={() => setRevealed(true)}>{t("revealAnswer")}</button>
+        )}
+      </div>
+      {microphoneMode ? (
+        <div className="mic-strip">
+          <Mic aria-hidden="true" size={17} />
+          <span>{microphone.state === "listening"
+            ? microphone.suppressed
+              ? t("playingReference")
+              : heard ? t("strumHeard", { quality: t(QUALITY_LABEL[heard]) }) : t("strumWaiting")
+            : t("startMicSpace")}</span>
+          {microphone.state === "listening" ? <button className="text-action" type="button" onClick={microphone.stop}>{t("stop")}</button> : <button className="text-action" type="button" onClick={() => void microphone.start()} disabled={microphone.state === "requesting"}><Volume2 size={14} />{t("enableMic")}</button>}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function ArpeggioRound({ exercise, roundIndex, onRound, microphone }: { exercise: ExerciseDefinition; roundIndex: number; onRound: (outcome: RoundOutcome) => void; microphone: PitchCaptureResult }) {
+  const { t, language } = useI18n();
+  const questions = useMemo(() => buildArpeggioQuestions(exercise, language), [exercise, language]);
+  const question = questions[roundIndex];
+  const { snapshot } = useProgress();
+  const target = question.targetPitchClasses;
+  const microphoneMode = snapshot.settings.answerMode === "microphone";
+  const [answer, setAnswer] = useState<readonly number[]>([]);
+  const [attempts, setAttempts] = useState(0);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const { stablePitch, consumeStablePitch } = microphone;
+
+  useEffect(() => {
+    setAnswer([]);
+    setAttempts(0);
+    setFeedback(null);
+    setRevealed(false);
+  }, [question.id]);
+
+  const autoPlayedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (autoPlayedRef.current === question.id) return;
+    autoPlayedRef.current = question.id;
+    if (!("AudioContext" in window)) return;
+    void playChordBlock();
+  }, [question.id]);
+
+  // Each detected note fills the next slot. Pitch classes are compared, so the
+  // player may use any octave of the chord tone on the neck.
+  useEffect(() => {
+    if (!microphoneMode || !stablePitch || revealed || answer.length >= target.length) return;
+    consumeStablePitch();
+    pushTone(stablePitch.midi);
+  }, [answer.length, consumeStablePitch, microphoneMode, revealed, stablePitch, target.length]);
+
+  async function playChordBlock() {
+    await resumeAudio();
+    microphone.suppressDetection(1_200);
+    playChord(question.voicing, "piano", 1.1, 0.05);
+  }
+
+  async function playChordArpeggio() {
+    await resumeAudio();
+    const duration = playSequence(question.voicing, "piano", 0.6, 0.05);
+    microphone.suppressDetection(duration * 1_000 + 400);
+  }
+
+  function pushTone(midi: number) {
+    if (revealed || answer.length >= target.length) return;
+    setFeedback(null);
+    const next = [...answer, ((midi % 12) + 12) % 12];
+    setAnswer(next);
+    if (next.length === target.length) grade(next);
+  }
+
+  function grade(tones: readonly number[]) {
+    if (matchesPitchClassSequence(tones, target)) {
+      onRound({ correct: true, attempts: attempts + 1 });
+      return;
+    }
+    const mismatch = tones.findIndex((pitchClass, index) => pitchClass !== target[index]);
+    setAttempts(attempts + 1);
+    // A failed attempt restarts from the root rather than leaving a half-right chord.
+    setAnswer([]);
+    setFeedback(t("arpeggioWrong", {
+      index: mismatch + 1,
+      note: pitchClassName(tones[mismatch], language),
+      expected: pitchClassName(target[mismatch], language),
+    }));
+  }
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.repeat
+        || event.defaultPrevented
+        || event.altKey
+        || event.ctrlKey
+        || event.metaKey
+        || (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName)))
+      ) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "r") {
+        event.preventDefault();
+        void playChordBlock();
+      } else if (key === "a") {
+        event.preventDefault();
+        void playChordArpeggio();
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        setAnswer((current) => current.slice(0, -1));
+        setFeedback(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [question.id]);
+
+  return (
+    <section className="practice-panel panel">
+      <div className="practice-panel__header">
+        <div><p className="eyebrow">{t("chordTones")}</p><h2>{t("arpeggioPrompt")}</h2></div>
+        <div className="button-row">
+          <button className="button button--quiet" type="button" onClick={() => void playChordArpeggio()}>
+            {t("playArpeggio")} <span className="keycap-badge">A</span>
+          </button>
+          <button className="button button--primary" type="button" onClick={() => void playChordBlock()}>
+            <Headphones size={17} />{t("qualityReference")} <span className="keycap-badge keycap-badge--inverse">R</span>
+          </button>
+        </div>
+      </div>
+      <p className="practice-instruction">{microphoneMode ? t("arpeggioInstruction") : t("arpeggioManualInstruction")}</p>
+      <div className="phrase-slots">
+        {target.map((_, index) => (
+          <span
+            className={answer[index] !== undefined ? "is-filled" : index === answer.length ? "is-active-slot" : ""}
+            key={`${question.id}-tone-${index}`}
+            onClick={() => {
+              if (index < answer.length) {
+                setAnswer((current) => current.slice(0, index));
+                setFeedback(null);
+              }
+            }}
+            title={index < answer.length ? t("undoHere") : undefined}
+            style={{ cursor: index < answer.length ? "pointer" : "default" }}
+          >
+            {answer[index] === undefined ? "?" : pitchClassName(answer[index], language)}
+          </span>
+        ))}
+      </div>
+      {microphoneMode ? null : (
+        <div className="answer-grid answer-grid--compact">
+          {Array.from({ length: 12 }, (_, pitchClass) => (
+            <button className="note-button" type="button" key={pitchClass} onClick={() => pushTone(pitchClass)}>
+              {pitchClassName(pitchClass, language)}
+            </button>
+          ))}
+        </div>
+      )}
+      {feedback ? <p className="inline-feedback" role="status">{feedback}</p> : null}
+      {revealed ? (
+        <p className="inline-feedback inline-feedback--answer">
+          {t("arpeggioAnswer", { symbol: question.symbol, tones: target.map((pitchClass) => pitchClassName(pitchClass, language)).join(" – ") })}
+        </p>
+      ) : null}
+      <div className="practice-footer">
+        <span>{t("triedCount", { count: attempts })}</span>
+        <div className="button-row">
+          {revealed ? null : (
+            <button className="button button--quiet" type="button" onClick={() => { setAnswer([]); setFeedback(null); }}><RotateCcw size={15} />{t("clearArrangement")}</button>
+          )}
+          {revealed ? (
+            <button className="button button--primary" type="button" onClick={() => onRound({ correct: false, attempts: Math.max(attempts, 1) })}>{t("continueLabel")}</button>
+          ) : (
+            <button className="button button--quiet" type="button" onClick={() => setRevealed(true)}>{t("revealAnswer")}</button>
+          )}
+        </div>
+      </div>
+      {microphoneMode ? (
+        <div className="mic-strip">
+          <Mic aria-hidden="true" size={17} />
+          <span>{microphone.state === "listening"
+            ? microphone.suppressed
+              ? t("playingReference")
+              : answer.length < target.length ? t("arpeggioWaiting", { index: answer.length + 1 }) : t("phraseCaptured")
+            : t("startMicSpace")}</span>
+          {microphone.state === "listening" ? <button className="text-action" type="button" onClick={microphone.stop}>{t("stop")}</button> : <button className="text-action" type="button" onClick={() => void microphone.start()} disabled={microphone.state === "requesting"}><Volume2 size={14} />{t("enableMic")}</button>}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -5,6 +5,18 @@ import { ExercisePage } from "./ExercisePage";
 import { I18nProvider } from "../i18n";
 import { ProgressProvider } from "../progress/ProgressProvider";
 import { MicrophoneProvider } from "../microphone/MicrophoneProvider";
+import { allExercises } from "../data/exercises";
+import { buildArpeggioQuestions, buildQualityQuestions } from "../data/harmony";
+import { pitchClassName } from "../music/fretboard";
+
+function exerciseById(id: string) {
+  const found = allExercises.find((candidate) => candidate.id === id);
+  if (!found) throw new Error(`Missing exercise ${id}`);
+  return found;
+}
+
+const qualityExercise = exerciseById("harmony-quality-major-minor");
+const arpeggioExercise = exerciseById("harmony-arpeggio-triads");
 
 function renderExercise(path = "/exercise/day-1-fretboard?day=1") {
   return render(
@@ -120,5 +132,52 @@ describe("ExercisePage", () => {
     expect(screen.getByText(/Round 3 of 8/)).toBeInTheDocument();
     for (let index = 0; index < 6; index += 1) answerFretboardRound();
     expect(screen.getByRole("link", { name: /Next exercise/ })).toHaveAttribute("href", "/exercise/day-1-ear?day=1");
+  });
+});
+
+describe("harmony drills", () => {
+  it("advances the quality round when the named quality is right", () => {
+    const [question] = buildQualityQuestions(qualityExercise);
+    renderExercise("/exercise/harmony-quality-major-minor");
+    expect(screen.getByText(/Round 1 of 8/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(question.quality === "major" ? "Major" : "Minor") }));
+
+    expect(screen.getByText(/Round 2 of 8/)).toBeInTheDocument();
+  });
+
+  it("keeps the quality round open after a wrong quality", () => {
+    const [question] = buildQualityQuestions(qualityExercise);
+    renderExercise("/exercise/harmony-quality-major-minor");
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(question.quality === "major" ? "Minor" : "Major") }));
+
+    expect(screen.getByText(/is not it/)).toBeInTheDocument();
+    expect(screen.getByText(/Round 1 of 8/)).toBeInTheDocument();
+  });
+
+  it("grades a chord-tone arpeggio entered by hand", () => {
+    const [question] = buildArpeggioQuestions(arpeggioExercise);
+    renderExercise("/exercise/harmony-arpeggio-triads");
+    expect(screen.getByText(/Round 1 of 6/)).toBeInTheDocument();
+
+    for (const pitchClass of question.targetPitchClasses) {
+      fireEvent.click(screen.getByRole("button", { name: pitchClassName(pitchClass) }));
+    }
+
+    expect(screen.getByText(/Round 2 of 6/)).toBeInTheDocument();
+  });
+
+  it("names the tone the chord needs when a chord tone is wrong", () => {
+    const [question] = buildArpeggioQuestions(arpeggioExercise);
+    const [root, third, fifth] = question.targetPitchClasses;
+    renderExercise("/exercise/harmony-arpeggio-triads");
+
+    for (const pitchClass of [(root + 1) % 12, third, fifth]) {
+      fireEvent.click(screen.getByRole("button", { name: pitchClassName(pitchClass) }));
+    }
+
+    expect(screen.getByText(/the chord needs/)).toBeInTheDocument();
+    expect(screen.getByText(/Round 1 of 6/)).toBeInTheDocument();
   });
 });
