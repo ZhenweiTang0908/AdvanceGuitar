@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { decodeFile, runWorklet, simulateNotes } from "./lib.mjs";
 
@@ -22,6 +23,15 @@ const SAMPLES = [
     notes: [],
   },
 ];
+
+// The recordings are kept out of version control; see scripts/audio/README.md.
+const missing = SAMPLES.filter((sample) => !existsSync(sample.file));
+if (missing.length > 0) {
+  console.error("Missing sample recordings:");
+  for (const sample of missing) console.error(`  ${sample.file}`);
+  console.error("Put the recordings under samples/ or see scripts/audio/README.md.");
+  process.exit(1);
+}
 
 const browser = await chromium.launch({ channel: "chrome" });
 const rows = [];

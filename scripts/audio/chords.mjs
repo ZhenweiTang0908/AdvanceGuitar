@@ -11,7 +11,7 @@ import { decodeFile } from "./lib.mjs";
  *   npm run audio:chords -- --synth      # same pipeline, synthetic input
  *   npm run audio:chords -- --verbose    # one row per file, with its strums
  *
- * Recordings are described in samples/chords/README.md. A file holds one chord
+ * Recordings are described in scripts/audio/README.md. A file holds one chord
  * and may be strummed several times.
  *
  * The decision never depends on finding the strums. Every analysis hop of the
@@ -179,7 +179,7 @@ if (synthOnly) {
   const recordings = collectRecordings(directory);
   if (recordings.length === 0) {
     console.error(`No recordings found under ${directory}/.`);
-    console.error("See samples/chords/README.md for the recording protocol.");
+    console.error("See scripts/audio/README.md for the recording protocol.");
     console.error("Run `npm run audio:chords -- --synth` to check the pipeline first.");
     process.exit(1);
   }

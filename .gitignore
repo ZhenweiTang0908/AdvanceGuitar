@@ -7,3 +7,7 @@ test-results/
 *.local
 tutorial-output/
 .cache/
+
+# Local-only material: recorded samples and personal notes
+/samples/
+/docs/ear-training-plan.md
