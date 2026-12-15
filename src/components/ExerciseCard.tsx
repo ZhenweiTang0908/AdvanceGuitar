@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ExerciseDefinition } from "../types/curriculum";
+import { EXERCISE_TITLE, SKILL_LABEL } from "../data/skillLabels";
 import { useI18n } from "../i18n";
 
 interface ExerciseCardProps {
@@ -11,8 +12,10 @@ interface ExerciseCardProps {
 
 export function ExerciseCard({ exercise, completed = false, day }: ExerciseCardProps) {
   const { t } = useI18n();
-  const skillLabel = exercise.skill === "ear" ? t("skillEar") : exercise.skill === "phrase" ? t("skillPhrase") : exercise.skill === "fretboard" ? t("skillFretboard") : t("skillChord");
-  const title = skillLabel;
+  const skillLabel = t(SKILL_LABEL[exercise.skill]);
+  // Harmony drills are not part of a day lesson, so they carry their own title.
+  const titleKey = EXERCISE_TITLE[exercise.id];
+  const title = titleKey ? t(titleKey) : skillLabel;
   return (
     <Link className={`exercise-card${completed ? " is-complete" : ""}`} to={`/exercise/${exercise.id}${day ? `?day=${day}` : ""}`}>
       <span className="exercise-card__status">

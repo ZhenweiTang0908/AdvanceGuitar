@@ -45,4 +45,22 @@ describe("Fretboard", () => {
 
     expect(screen.getByRole("button", { name: /String 6, fret 0:/ }).textContent).toBe("");
   });
+
+  it("shows the note name without the octave", () => {
+    renderBoard(<Fretboard />);
+
+    // Fret 3 on the low E string is G: the octave belongs to the string, not to
+    // the cell, so the same G appears as G on every string it sits on.
+    expect(screen.getByRole("button", { name: /String 6, fret 3:/ }).textContent).toBe("G");
+    expect(screen.getByRole("button", { name: /String 1, fret 3:/ }).textContent).toBe("G");
+  });
+
+  it("leaves sharp positions blank when accidentals are hidden", () => {
+    renderBoard(<Fretboard showAccidentals={false} />);
+
+    // Low E: fret 1 is F, fret 2 is F#, fret 3 is G.
+    expect(screen.getByRole("button", { name: /String 6, fret 1:/ }).textContent).toBe("F");
+    expect(screen.getByRole("button", { name: /String 6, fret 2:/ }).textContent).toBe("");
+    expect(screen.getByRole("button", { name: /String 6, fret 3:/ }).textContent).toBe("G");
+  });
 });

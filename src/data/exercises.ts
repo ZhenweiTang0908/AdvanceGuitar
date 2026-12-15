@@ -1,5 +1,6 @@
 import type { CurriculumDay, ExerciseDefinition } from "../types/curriculum";
 import type { NoteName, SkillDomain, Timbre } from "../types/music";
+import { CHORD_QUALITIES } from "../music/chords";
 
 function poolForDay(day: number): readonly NoteName[] {
   if (day <= 7) return ["C", "E", "G"];
@@ -62,7 +63,80 @@ export const dayExercises: readonly ExerciseDefinition[] = [1, 2, 3, 4, 5, 6, 7,
     ];
   });
 
-export const allExercises: readonly ExerciseDefinition[] = [...dayExercises];
+/**
+ * Harmony drills stand on their own: they are not bound to a curriculum day, so
+ * `day` stays 0 and the library lists them next to the day exercises. They carry
+ * an empty note pool because their questions come from `data/harmony`.
+ */
+export const harmonyExercises: readonly ExerciseDefinition[] = [
+  {
+    id: "harmony-quality-major-minor",
+    day: 0,
+    title: "和弦性质 · 大小三和弦",
+    description: "听一个三和弦，只判断它是大三和弦还是小三和弦。",
+    skill: "harmony",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: ["piano"],
+    assessment: false,
+    harmony: { mode: "quality", qualities: ["major", "minor"] },
+  },
+  {
+    id: "harmony-quality-triads",
+    day: 0,
+    title: "和弦性质 · 四种三和弦",
+    description: "在大、小、减、增四种三和弦中辨认听到的性质。",
+    skill: "harmony",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: ["piano"],
+    assessment: false,
+    harmony: { mode: "quality", qualities: CHORD_QUALITIES },
+  },
+  {
+    id: "harmony-arpeggio-triads",
+    day: 0,
+    title: "琶音构唱 · 三和弦",
+    description: "听一个三和弦，按根音、三音、五音的顺序在琴上把它弹出来。",
+    skill: "harmony",
+    rounds: 6,
+    notePool: [],
+    phraseLength: 0,
+    timbres: ["piano"],
+    assessment: false,
+    harmony: { mode: "arpeggio", qualities: ["major", "minor"] },
+  },
+  {
+    id: "harmony-strum-major-minor",
+    day: 0,
+    title: "和弦性质 · 扫弦构唱（大小）",
+    description: "听一个三和弦，在琴上扫出相同性质的和弦。",
+    skill: "harmony",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: ["piano"],
+    assessment: false,
+    harmony: { mode: "strum", qualities: ["major", "minor"] },
+  },
+  {
+    id: "harmony-strum-triads",
+    day: 0,
+    title: "和弦性质 · 扫弦构唱（四种）",
+    description: "在大、小、减、增四种三和弦中听辨，并在琴上扫出相同性质。",
+    skill: "harmony",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: ["piano"],
+    assessment: false,
+    harmony: { mode: "strum", qualities: CHORD_QUALITIES },
+  },
+];
+
+export const allExercises: readonly ExerciseDefinition[] = [...dayExercises, ...harmonyExercises];
 
 export function getExercise(id: string): ExerciseDefinition | undefined {
   return allExercises.find((exercise) => exercise.id === id);

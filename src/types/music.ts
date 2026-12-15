@@ -1,7 +1,10 @@
 export type NoteName = "C" | "D" | "E" | "G" | "A";
 export type ScaleDegree = 1 | 2 | 3 | 5 | 6;
 export type Timbre = "piano" | "guitar" | "pure";
-export type SkillDomain = "ear" | "phrase" | "fretboard" | "chord";
+export type SkillDomain = "ear" | "phrase" | "fretboard" | "chord" | "harmony";
+
+/** Triad qualities the harmony drills distinguish. */
+export type ChordQuality = "major" | "minor" | "diminished" | "augmented";
 
 export interface AudioSequence {
   midis: readonly number[];

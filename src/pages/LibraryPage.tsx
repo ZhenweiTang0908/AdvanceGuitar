@@ -4,13 +4,14 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { ExerciseCard } from "../components/ExerciseCard";
 import { allExercises } from "../data/exercises";
+import { SKILL_FILTER_LABEL } from "../data/skillLabels";
 import type { SkillDomain } from "../types/music";
 import { useProgress } from "../progress/ProgressProvider";
 import { completedExerciseIds } from "../progress/selectors";
 import { useI18n } from "../i18n";
 import { playCadence, playMetronome, playTonic, resumeAudio } from "../audio/engine";
 
-const FILTERS: readonly ("all" | SkillDomain)[] = ["all", "ear", "phrase", "fretboard", "chord"];
+const FILTERS: readonly ("all" | SkillDomain)[] = ["all", "ear", "phrase", "fretboard", "chord", "harmony"];
 
 export function LibraryPage() {
   const { t } = useI18n();
@@ -33,7 +34,7 @@ export function LibraryPage() {
         </div>
       </section>
       <div className="filter-row" role="group" aria-label={t("filterBySkill")}>
-        {FILTERS.map((item) => <button className={filter === item ? "is-active" : ""} type="button" key={item} onClick={() => setFilter(item)}>{t(item === "all" ? "all" : item === "ear" ? "earLabel" : item === "phrase" ? "phraseLabel" : item === "fretboard" ? "fretboardLabel" : "chordLabel")}</button>)}
+        {FILTERS.map((item) => <button className={filter === item ? "is-active" : ""} type="button" key={item} onClick={() => setFilter(item)}>{t(item === "all" ? "all" : SKILL_FILTER_LABEL[item])}</button>)}
       </div>
       <div className="exercise-list">
         {exercises.map((exercise) => <ExerciseCard key={exercise.id} exercise={exercise} completed={completed.has(exercise.id)} />)}

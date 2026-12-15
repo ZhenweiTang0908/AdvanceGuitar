@@ -7,6 +7,7 @@ import { evaluateAcceptance } from "../progress/acceptance";
 import { completedDayCount } from "../progress/selectors";
 import { useProgress } from "../progress/ProgressProvider";
 import type { SkillDomain } from "../types/music";
+import { SKILL_LABEL } from "../data/skillLabels";
 import { useI18n, type MessageKey } from "../i18n";
 
 export function ProgressPage() {
@@ -54,12 +55,12 @@ export function ProgressPage() {
       <section className="content-section">
         <div className="section-heading"><div><p className="eyebrow">By skill</p><h2>{t("fourSkills")}</h2></div></div>
         <div className="domain-grid">
-          {(["ear", "phrase", "fretboard", "chord"] as SkillDomain[]).map((domain) => {
+          {(["ear", "phrase", "fretboard", "chord", "harmony"] as SkillDomain[]).map((domain) => {
             const current = stats[domain];
             const accuracy = current.count > 0 ? Math.round((1 - current.errors / current.count) * 100) : 0;
             return (
               <article className="domain-card" key={domain}>
-                <div><strong>{t(domain === "ear" ? "skillEar" : domain === "phrase" ? "skillPhrase" : domain === "fretboard" ? "skillFretboard" : "skillChord")}</strong><span>{t("questionCount", { count: current.count })}</span></div>
+                <div><strong>{t(SKILL_LABEL[domain])}</strong><span>{t("questionCount", { count: current.count })}</span></div>
                 <div className="usage-bar"><span style={{ width: `${current.count > 0 ? accuracy : 0}%` }} /></div>
                 <small>{current.count > 0 ? t("accuracyNote", { accuracy }) : t("notPracticed")}</small>
               </article>
@@ -74,7 +75,7 @@ export function ProgressPage() {
           {acceptance.checks.map((check) => {
             const count = check.detail.match(/^(\d+)\s*\//)?.[1] ?? "0";
             const detailKey = check.domain === "ear" ? "checkEar" : check.domain === "phrase" ? "checkPhrase" : check.domain === "fretboard" ? "checkFretboard" : "checkChord";
-            return <article className={check.passed ? "is-complete" : ""} key={check.domain}><strong>{t(check.domain === "ear" ? "skillEar" : check.domain === "phrase" ? "skillPhrase" : check.domain === "fretboard" ? "skillFretboard" : "skillChord")}</strong><span>{t(detailKey, { count })}</span><small>{check.passed ? t("pass") : t("keepPracticing")}</small></article>;
+            return <article className={check.passed ? "is-complete" : ""} key={check.domain}><strong>{t(SKILL_LABEL[check.domain])}</strong><span>{t(detailKey, { count })}</span><small>{check.passed ? t("pass") : t("keepPracticing")}</small></article>;
           })}
         </div>
       </section>

@@ -60,6 +60,7 @@ export function domainStats(results: readonly ExerciseResult[]): Record<SkillDom
     phrase: { attempts: 0, errors: 0, durationMs: 0, count: 0 },
     fretboard: { attempts: 0, errors: 0, durationMs: 0, count: 0 },
     chord: { attempts: 0, errors: 0, durationMs: 0, count: 0 },
+    harmony: { attempts: 0, errors: 0, durationMs: 0, count: 0 },
   };
   for (const result of results) {
     const current = stats[result.skill];
@@ -71,7 +72,7 @@ export function domainStats(results: readonly ExerciseResult[]): Record<SkillDom
   return stats;
 }
 
-const DOMAIN_ORDER: readonly SkillDomain[] = ["ear", "phrase", "fretboard", "chord"];
+const DOMAIN_ORDER: readonly SkillDomain[] = ["ear", "phrase", "fretboard", "chord", "harmony"];
 
 export function weakestDomain(results: readonly ExerciseResult[]): SkillDomain {
   const stats = domainStats(results);

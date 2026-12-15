@@ -22,11 +22,15 @@ export function midiForPosition(string: number, fret: number): number {
 const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 
 /**
- * Scientific pitch notation (C4 = MIDI 60). German uses H for the natural B,
- * which is the only spelling difference in the sharp-based set used here.
+ * German uses H for the natural B, which is the only spelling difference in the
+ * sharp-based set used here.
  */
+export function pitchClassName(pitchClass: number, language: "en" | "de" = "en"): string {
+  const name = SHARP_NAMES[((pitchClass % 12) + 12) % 12];
+  return language === "de" && name === "B" ? "H" : name;
+}
+
+/** Scientific pitch notation (C4 = MIDI 60). */
 export function noteNameForMidi(midi: number, language: "en" | "de" = "en"): string {
-  const pitchClass = SHARP_NAMES[((midi % 12) + 12) % 12];
-  const name = language === "de" && pitchClass === "B" ? "H" : pitchClass;
-  return `${name}${Math.floor(midi / 12) - 1}`;
+  return `${pitchClassName(midi, language)}${Math.floor(midi / 12) - 1}`;
 }

@@ -740,6 +740,14 @@ kbd {
 .tuner-panel.is-in-tune .tuner-note strong,
 .tuner-panel.is-in-tune .tuner-numbers strong { color: var(--color-success); }
 .tuner-panel.is-in-tune .tuner-meter__needle { background: var(--color-success); }
+
+.chord-events { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.chord-events li { display: grid; grid-template-columns: auto auto auto 1fr auto; align-items: baseline; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 2px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); font-weight: 700; }
+.chord-events time { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.chord-events strong { color: var(--color-text); }
+.chord-events strong.is-missed { color: var(--color-warning-shade); }
+.chord-events span { color: var(--color-text-muted); font-size: 0.9rem; }
+.chord-events small { color: var(--color-text-muted); }
 .tuner-strings { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: var(--space-2); margin-top: var(--space-5); }
 .tuner-string {
   display: grid;

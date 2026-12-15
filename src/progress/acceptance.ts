@@ -15,7 +15,7 @@ export interface AcceptanceReport {
   checks: AcceptanceCheck[];
 }
 
-const LABELS: Record<SkillDomain, string> = { ear: "单音", phrase: "短句", fretboard: "指板", chord: "和弦" };
+const LABELS: Record<SkillDomain, string> = { ear: "单音", phrase: "短句", fretboard: "指板", chord: "和弦", harmony: "和声" };
 
 function lastResults(snapshot: ProgressSnapshot, domain: SkillDomain, limit: number) {
   return snapshot.results.filter((result) => result.skill === domain).slice(-limit);

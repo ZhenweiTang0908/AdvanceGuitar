@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef } from "react";
 import { useI18n } from "../i18n";
-import { FRET_COUNT, midiForPosition, noteNameForMidi, tuningForString, type FretPosition } from "../music/fretboard";
+import { FRET_COUNT, midiForPosition, noteNameForMidi, pitchClassName, tuningForString, type FretPosition } from "../music/fretboard";
 
 export interface FretboardProps {
   /** Called with the tapped position. The component itself never makes sound. */
@@ -12,13 +12,15 @@ export interface FretboardProps {
   /** Position to mark as the correct answer. */
   target?: { string: number; fret: number } | null;
   showNoteNames?: boolean;
+  /** When false, positions whose name carries a sharp are left blank. */
+  showAccidentals?: boolean;
 }
 
 const STRINGS = [6, 5, 4, 3, 2, 1] as const;
 const FRET_NUMBERS = Array.from({ length: FRET_COUNT + 1 }, (_, fret) => fret);
 const MARKER_FRETS: readonly (readonly [number, number])[] = [[3, 1], [5, 1], [7, 1], [9, 1], [12, 2]];
 
-export function Fretboard({ onPress, highlighted = [], active = null, target = null, showNoteNames = true }: FretboardProps) {
+export function Fretboard({ onPress, highlighted = [], active = null, target = null, showNoteNames = true, showAccidentals = true }: FretboardProps) {
   const { t, language } = useI18n();
   const highlightedSet = new Set(highlighted);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -45,13 +47,15 @@ export function Fretboard({ onPress, highlighted = [], active = null, target = n
           <Fragment key={string}>
             <div className="fretboard__label" style={{ gridColumn: 1, gridRow: 8 - string }}>
               <span>{string}</span>
-              <small>{noteNameForMidi(tuningForString(string), language)}</small>
+              <small>{pitchClassName(tuningForString(string), language)}</small>
             </div>
             {Array.from({ length: FRET_COUNT + 1 }, (_, fret) => {
               const midi = midiForPosition(string, fret);
               const isActive = active?.string === string && active.fret === fret;
               const isHighlighted = highlightedSet.has(midi);
               const isTarget = target?.string === string && target.fret === fret;
+              const label = pitchClassName(midi, language);
+              const showLabel = showNoteNames && (showAccidentals || !label.includes("#"));
               const className = [
                 "fretboard__cell",
                 fret === 0 ? "fretboard__cell--open" : "",
@@ -70,7 +74,7 @@ export function Fretboard({ onPress, highlighted = [], active = null, target = n
                   onClick={() => onPress?.({ string, fret, midi })}
                   aria-label={t("fretboardCell", { string, fret, note: noteNameForMidi(midi, language) })}
                 >
-                  {showNoteNames ? noteNameForMidi(midi, language) : null}
+                  {showLabel ? label : null}
                 </button>
               );
             })}

@@ -16,6 +16,7 @@ export function FretboardPage() {
   const [last, setLast] = useState<FretPosition | null>(null);
   const [highlighted, setHighlighted] = useState<readonly number[]>([]);
   const [showNoteNames, setShowNoteNames] = useState(true);
+  const [showAccidentals, setShowAccidentals] = useState(false);
 
   const handlePress = (position: FretPosition) => {
     setActive({ string: position.string, fret: position.fret });
@@ -40,7 +41,7 @@ export function FretboardPage() {
     <div className="page">
       <PageHeader eyebrow={t("audioTools")} title={t("fretboardTitle")} description={t("fretboardDescription")} />
 
-      <Fretboard onPress={handlePress} active={active} highlighted={highlighted} showNoteNames={showNoteNames} />
+      <Fretboard onPress={handlePress} active={active} highlighted={highlighted} showNoteNames={showNoteNames} showAccidentals={showAccidentals} />
 
       <div className="fretboard-readout">
         {last ? (
@@ -69,6 +70,14 @@ export function FretboardPage() {
               onChange={(event) => setShowNoteNames(event.target.checked)}
             />
             {t("fretboardShowNames")}
+          </label>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={showAccidentals}
+              onChange={(event) => setShowAccidentals(event.target.checked)}
+            />
+            {t("fretboardShowAccidentals")}
           </label>
         </div>
       </section>
