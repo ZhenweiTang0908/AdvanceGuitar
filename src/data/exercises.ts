@@ -1,6 +1,18 @@
-import type { CurriculumDay, ExerciseDefinition } from "../types/curriculum";
+import type { CurriculumDay, ExerciseDefinition, ExerciseDifficulty } from "../types/curriculum";
 import type { NoteName, SkillDomain, Timbre } from "../types/music";
 import { CHORD_QUALITIES } from "../music/chords";
+
+function earDifficulty(pool: readonly NoteName[]): ExerciseDifficulty {
+  if (pool.length <= 3) return "easy";
+  if (pool.length <= 4) return "medium";
+  return "hard";
+}
+
+function phraseDifficulty(length: number): ExerciseDifficulty {
+  if (length <= 3) return "easy";
+  if (length <= 4) return "medium";
+  return "hard";
+}
 
 function poolForDay(day: number): readonly NoteName[] {
   if (day <= 7) return ["C", "E", "G"];
@@ -29,37 +41,39 @@ function exerciseId(day: number, skill: SkillDomain): string {
 
 export function buildDayExercises(day: CurriculumDay): ExerciseDefinition[] {
   const pool = poolForDay(day.day);
+  const phraseLength = phraseLengthForDay(day.day);
   const common = {
     day: day.day,
     notePool: pool,
-    phraseLength: phraseLengthForDay(day.day),
+    phraseLength,
     timbres: timbresForDay(day.day),
     assessment: day.assessment,
   };
 
   return [
-    { ...common, id: exerciseId(day.day, "fretboard"), title: "指板定位", description: "在第二弦旋律音与第六弦根音之间双向转换。", skill: "fretboard", rounds: 8 },
-    { ...common, id: exerciseId(day.day, "ear"), title: "单音听辨", description: "听定调与目标音，先哼，再在琴上找，并记录方向。", skill: "ear", rounds: day.assessment ? 10 : 8 },
-    { ...common, id: exerciseId(day.day, "phrase"), title: day.day >= 20 ? "六音短句" : "旋律复现", description: "从少到多复现陌生短句，逐个提交音高顺序。", skill: "phrase", rounds: day.assessment ? 3 : 5 },
-    { ...common, id: exerciseId(day.day, "chord"), title: "和弦推导", description: "根据根音、大小性质和 E/Em 型手型解释和弦。", skill: "chord", rounds: day.assessment ? 5 : 4 },
+    { ...common, id: exerciseId(day.day, "fretboard"), title: "指板定位", description: "在第二弦旋律音与第六弦根音之间双向转换。", skill: "fretboard", rounds: 8, difficulty: "medium" },
+    { ...common, id: exerciseId(day.day, "ear"), title: "单音听辨", description: "听定调与目标音，先哼，再在琴上找，并记录方向。", skill: "ear", rounds: day.assessment ? 10 : 8, difficulty: earDifficulty(pool) },
+    { ...common, id: exerciseId(day.day, "phrase"), title: day.day >= 20 ? "六音短句" : "旋律复现", description: "从少到多复现陌生短句，逐个提交音高顺序。", skill: "phrase", rounds: day.assessment ? 3 : 5, difficulty: phraseDifficulty(phraseLength) },
+    { ...common, id: exerciseId(day.day, "chord"), title: "和弦推导", description: "根据根音、大小性质和 E/Em 型手型解释和弦。", skill: "chord", rounds: day.assessment ? 5 : 4, difficulty: "medium" },
   ];
 }
 
 export const dayExercises: readonly ExerciseDefinition[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
   .flatMap((day) => {
     const pool = poolForDay(day);
+    const phraseLength = phraseLengthForDay(day);
     const common = {
       day,
       notePool: pool,
-      phraseLength: phraseLengthForDay(day),
+      phraseLength,
       timbres: timbresForDay(day),
       assessment: [7, 14, 21, 25, 28].includes(day),
       };
     return [
-      { ...common, id: exerciseId(day, "fretboard"), title: "指板定位", description: "第二弦旋律音与第六弦根音的双向定位。", skill: "fretboard" as const, rounds: 8 },
-      { ...common, id: exerciseId(day, "ear"), title: "单音听辨", description: "听定调、目标音和方向反馈。", skill: "ear" as const, rounds: 8 },
-      { ...common, id: exerciseId(day, "phrase"), title: "旋律复现", description: "复现陌生短句并核对音高顺序。", skill: "phrase" as const, rounds: 5 },
-      { ...common, id: exerciseId(day, "chord"), title: "和弦推导", description: "根据根音和大、小性质推导可移动手型。", skill: "chord" as const, rounds: 4 },
+      { ...common, id: exerciseId(day, "fretboard"), title: "指板定位", description: "第二弦旋律音与第六弦根音的双向定位。", skill: "fretboard" as const, rounds: 8, difficulty: "medium" as const },
+      { ...common, id: exerciseId(day, "ear"), title: "单音听辨", description: "听定调、目标音和方向反馈。", skill: "ear" as const, rounds: 8, difficulty: earDifficulty(pool) },
+      { ...common, id: exerciseId(day, "phrase"), title: "旋律复现", description: "复现陌生短句并核对音高顺序。", skill: "phrase" as const, rounds: 5, difficulty: phraseDifficulty(phraseLength) },
+      { ...common, id: exerciseId(day, "chord"), title: "和弦推导", description: "根据根音和大、小性质推导可移动手型。", skill: "chord" as const, rounds: 4, difficulty: "medium" as const },
     ];
   });
 
@@ -80,6 +94,7 @@ export const harmonyExercises: readonly ExerciseDefinition[] = [
     phraseLength: 0,
     timbres: ["piano"],
     assessment: false,
+    difficulty: "easy",
     harmony: { mode: "quality", qualities: ["major", "minor"] },
   },
   {
@@ -93,6 +108,7 @@ export const harmonyExercises: readonly ExerciseDefinition[] = [
     phraseLength: 0,
     timbres: ["piano"],
     assessment: false,
+    difficulty: "medium",
     harmony: { mode: "quality", qualities: CHORD_QUALITIES },
   },
   {
@@ -106,6 +122,7 @@ export const harmonyExercises: readonly ExerciseDefinition[] = [
     phraseLength: 0,
     timbres: ["piano"],
     assessment: false,
+    difficulty: "medium",
     harmony: { mode: "arpeggio", qualities: ["major", "minor"] },
   },
   {
@@ -119,6 +136,7 @@ export const harmonyExercises: readonly ExerciseDefinition[] = [
     phraseLength: 0,
     timbres: ["piano"],
     assessment: false,
+    difficulty: "medium",
     harmony: { mode: "strum", qualities: ["major", "minor"] },
   },
   {
@@ -132,11 +150,91 @@ export const harmonyExercises: readonly ExerciseDefinition[] = [
     phraseLength: 0,
     timbres: ["piano"],
     assessment: false,
+    difficulty: "hard",
     harmony: { mode: "strum", qualities: CHORD_QUALITIES },
   },
 ];
 
-export const allExercises: readonly ExerciseDefinition[] = [...dayExercises, ...harmonyExercises];
+/**
+ * Fretboard drills taken from the first two pages of the fretboard guide. Each
+ * round marks one reference key on the neck and asks for another position by
+ * musical relationship: identical note names on the outer strings, the 12th
+ * fret octave, or an octave shape across two strings.
+ */
+export const fretboardDrills: readonly ExerciseDefinition[] = [
+  {
+    id: "fretboard-drill-outer-strings",
+    day: 0,
+    title: "外弦同音 · 一弦与六弦",
+    description: "指板上标出一个键，在另一根外弦上找到同音名的键。",
+    skill: "fretboard",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: [],
+    assessment: false,
+    difficulty: "easy",
+    fretboard: { mode: "outer-strings" },
+  },
+  {
+    id: "fretboard-drill-twelfth-fret",
+    day: 0,
+    title: "12 品八度",
+    description: "指板上标出一个空弦键，在同一根弦的 12 品找到高八度的同名音。",
+    skill: "fretboard",
+    rounds: 6,
+    notePool: [],
+    phraseLength: 0,
+    timbres: [],
+    assessment: false,
+    difficulty: "easy",
+    fretboard: { mode: "twelfth-fret" },
+  },
+  {
+    id: "fretboard-drill-octave-no-b",
+    day: 0,
+    title: "八度形状 · 不经过 B 弦",
+    description: "根据已标出的键，跨过一根不经过 B 弦的弦，移动 2 品找到同名高/低八度音。",
+    skill: "fretboard",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: [],
+    assessment: false,
+    difficulty: "easy",
+    fretboard: { mode: "octave-no-b" },
+  },
+  {
+    id: "fretboard-drill-octave-b",
+    day: 0,
+    title: "八度形状 · 经过 B 弦",
+    description: "根据已标出的键，跨过一根经过 B 弦的弦，移动 3 品找到同名高/低八度音。",
+    skill: "fretboard",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: [],
+    assessment: false,
+    difficulty: "easy",
+    fretboard: { mode: "octave-b" },
+  },
+  {
+    id: "fretboard-drill-octave-mixed",
+    day: 0,
+    title: "八度形状 · 综合",
+    description: "综合练习八度形状：根据已标出的键，找到高或低八度的同名音。",
+    skill: "fretboard",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: [],
+    assessment: false,
+    difficulty: "easy",
+    fretboard: { mode: "octave-mixed" },
+  },
+];
+
+export const allExercises: readonly ExerciseDefinition[] = [...dayExercises, ...harmonyExercises, ...fretboardDrills];
 
 export function getExercise(id: string): ExerciseDefinition | undefined {
   return allExercises.find((exercise) => exercise.id === id);

@@ -55,6 +55,15 @@ describe("Fretboard", () => {
     expect(screen.getByRole("button", { name: /String 1, fret 3:/ }).textContent).toBe("G");
   });
 
+  it("shows a marked reference key even when note names are hidden", () => {
+    renderBoard(<Fretboard showNoteNames={false} reference={{ string: 6, fret: 3 }} />);
+
+    const reference = screen.getByRole("button", { name: /String 6, fret 3:/ });
+    expect(reference).toHaveClass("is-reference");
+    expect(reference.textContent).toBe("G");
+    expect(screen.getByRole("button", { name: /String 6, fret 4:/ }).textContent).toBe("");
+  });
+
   it("leaves sharp positions blank when accidentals are hidden", () => {
     renderBoard(<Fretboard showAccidentals={false} />);
 

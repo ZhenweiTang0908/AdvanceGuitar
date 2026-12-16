@@ -58,7 +58,7 @@ function storeSession(session: StoredSession | null) {
 export function ExercisePage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  return <ExerciseSession key={`${id}:${searchParams.get("day") ?? ""}`} />;
+  return <ExerciseSession key={`${id}:${searchParams.get("day") ?? ""}:${searchParams.get("from") ?? ""}`} />;
 }
 
 function ExerciseSession() {
@@ -68,6 +68,8 @@ function ExerciseSession() {
   const exercise = id ? getExercise(id) : undefined;
   const { recordResult, snapshot } = useProgress();
   const contextDay = Number(searchParams.get("day")) || exercise?.day || 0;
+  const fromLibrary = searchParams.get("from") === "library";
+  const backTarget = fromLibrary ? "/library" : contextDay > 0 ? `/day/${contextDay}` : "/library";
   const sessionKey = `${id}:${contextDay}`;
   const [resumed] = useState(() => loadSession(sessionKey));
   const startedAt = useRef(Date.now());
@@ -143,12 +145,12 @@ function ExerciseSession() {
   return (
     <div className="page exercise-page">
       <PageHeader
-        eyebrow={exercise.day > 0 ? t("weekDay", { week: Math.ceil(exercise.day / 7), day: exercise.day }) : t(SKILL_LABEL.harmony)}
+        eyebrow={exercise.day > 0 ? t("weekDay", { week: Math.ceil(exercise.day / 7), day: exercise.day }) : t(SKILL_LABEL[exercise.skill])}
         title={exerciseTitle}
-        actions={<Link className="button button--secondary" to={contextDay > 0 ? `/day/${contextDay}` : "/library"}><ArrowLeft size={16} />{t("goBack")}</Link>}
+        actions={<Link className="button button--secondary" to={backTarget}><ArrowLeft size={16} />{t("goBack")}</Link>}
       />
       {finished ? (
-        <CompletionPanel exercise={exercise} day={contextDay} scores={roundScores} onRestart={restart} />
+        <CompletionPanel exercise={exercise} day={contextDay} scores={roundScores} onRestart={restart} fromLibrary={fromLibrary} />
       ) : (
         <>
           <div className="round-progress">
@@ -167,13 +169,14 @@ function ExerciseSession() {
   );
 }
 
-function CompletionPanel({ exercise, day, scores, onRestart }: { exercise: ExerciseDefinition; day: number; scores: readonly boolean[]; onRestart: () => void }) {
+function CompletionPanel({ exercise, day, scores, onRestart, fromLibrary = false }: { exercise: ExerciseDefinition; day: number; scores: readonly boolean[]; onRestart: () => void; fromLibrary?: boolean }) {
   const { t } = useI18n();
   const { snapshot } = useProgress();
   const navigate = useNavigate();
   const correct = scores.filter(Boolean).length;
-  const nextId = day > 0 ? nextExerciseForDay(snapshot, day, exercise.id) : undefined;
-  const primaryTarget = nextId ? `/exercise/${nextId}?day=${day}` : day > 0 ? `/day/${day}` : "/library";
+  const nextId = !fromLibrary && day > 0 ? nextExerciseForDay(snapshot, day, exercise.id) : undefined;
+  const backTarget = fromLibrary ? "/library" : day > 0 ? `/day/${day}` : "/library";
+  const primaryTarget = nextId ? `/exercise/${nextId}?day=${day}` : backTarget;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -197,7 +200,7 @@ function CompletionPanel({ exercise, day, scores, onRestart }: { exercise: Exerc
       <div className="button-row button-row--center">
         <button className="button button--secondary" type="button" onClick={onRestart}><RotateCcw size={16} />{t("practiceAnother")}</button>
         <Link className="button button--primary" to={primaryTarget} autoFocus>
-          {nextId ? t("nextExercise") : day > 0 ? t("finishDay") : t("backTo", { page: t("library") })} <ArrowRight size={16} /> <span className="keycap-badge keycap-badge--inverse">Enter</span>
+          {nextId ? t("nextExercise") : !fromLibrary && day > 0 ? t("finishDay") : t("backTo", { page: t("library") })} <ArrowRight size={16} /> <span className="keycap-badge keycap-badge--inverse">Enter</span>
         </Link>
       </div>
     </section>
@@ -1144,7 +1147,7 @@ function FretboardRound({ exercise, roundIndex, onRound }: { exercise: ExerciseD
   function handlePress(position: FretPosition) {
     if (revealed) return;
     setActive({ string: position.string, fret: position.fret });
-    if (position.midi === question.targetMidi) {
+    if (position.midi === question.targetMidi && position.string === question.string) {
       onRound({ correct: true, attempts: attempts + 1 });
       return;
     }
@@ -1157,11 +1160,12 @@ function FretboardRound({ exercise, roundIndex, onRound }: { exercise: ExerciseD
       <div className="practice-panel__header">
         <div><p className="eyebrow">{t("skillFretboard")}</p><h2>{question.prompt}</h2></div>
       </div>
-      <p className="practice-instruction">{t("fretboardHelp")}</p>
+      <p className="practice-instruction">{question.reference ? t("fretboardReferenceHelp") : t("fretboardHelp")}</p>
       <Fretboard
         onPress={handlePress}
         active={active}
         showNoteNames={false}
+        reference={question.reference ? { string: question.reference.string, fret: question.reference.fret } : null}
         target={revealed ? { string: question.string, fret: question.fret } : null}
       />
       {feedback && !revealed ? <p className="inline-feedback" role="status">{feedback} {t("triedCount", { count: attempts })}.</p> : null}

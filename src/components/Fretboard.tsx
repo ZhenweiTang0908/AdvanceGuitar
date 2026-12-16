@@ -9,6 +9,8 @@ export interface FretboardProps {
   highlighted?: readonly number[];
   /** Currently pressed position, shown as a filled cell. */
   active?: { string: number; fret: number } | null;
+  /** Position of a marked key the learner works from, shown with its note name. */
+  reference?: { string: number; fret: number } | null;
   /** Position to mark as the correct answer. */
   target?: { string: number; fret: number } | null;
   showNoteNames?: boolean;
@@ -16,11 +18,12 @@ export interface FretboardProps {
   showAccidentals?: boolean;
 }
 
-const STRINGS = [6, 5, 4, 3, 2, 1] as const;
+// Top to bottom: high E to low E, like tablature.
+const STRINGS = [1, 2, 3, 4, 5, 6] as const;
 const FRET_NUMBERS = Array.from({ length: FRET_COUNT + 1 }, (_, fret) => fret);
 const MARKER_FRETS: readonly (readonly [number, number])[] = [[3, 1], [5, 1], [7, 1], [9, 1], [12, 2]];
 
-export function Fretboard({ onPress, highlighted = [], active = null, target = null, showNoteNames = true, showAccidentals = true }: FretboardProps) {
+export function Fretboard({ onPress, highlighted = [], active = null, reference = null, target = null, showNoteNames = true, showAccidentals = true }: FretboardProps) {
   const { t, language } = useI18n();
   const highlightedSet = new Set(highlighted);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -45,7 +48,7 @@ export function Fretboard({ onPress, highlighted = [], active = null, target = n
         ))}
         {STRINGS.map((string) => (
           <Fragment key={string}>
-            <div className="fretboard__label" style={{ gridColumn: 1, gridRow: 8 - string }}>
+            <div className="fretboard__label" style={{ gridColumn: 1, gridRow: string + 1 }}>
               <span>{string}</span>
               <small>{pitchClassName(tuningForString(string), language)}</small>
             </div>
@@ -53,14 +56,17 @@ export function Fretboard({ onPress, highlighted = [], active = null, target = n
               const midi = midiForPosition(string, fret);
               const isActive = active?.string === string && active.fret === fret;
               const isHighlighted = highlightedSet.has(midi);
+              const isReference = reference?.string === string && reference.fret === fret;
               const isTarget = target?.string === string && target.fret === fret;
               const label = pitchClassName(midi, language);
-              const showLabel = showNoteNames && (showAccidentals || !label.includes("#"));
+              // A marked reference key stays readable even when the rest of the neck is closed book.
+              const showLabel = isReference || (showNoteNames && (showAccidentals || !label.includes("#")));
               const className = [
                 "fretboard__cell",
                 fret === 0 ? "fretboard__cell--open" : "",
                 isActive ? "is-active" : "",
                 isHighlighted ? "is-highlighted" : "",
+                isReference ? "is-reference" : "",
                 isTarget ? "is-target" : "",
               ].filter(Boolean).join(" ");
 
@@ -70,7 +76,7 @@ export function Fretboard({ onPress, highlighted = [], active = null, target = n
                   type="button"
                   className={className}
                   data-position={`${string}-${fret}`}
-                  style={{ gridColumn: fret + 2, gridRow: 8 - string }}
+                  style={{ gridColumn: fret + 2, gridRow: string + 1 }}
                   onClick={() => onPress?.({ string, fret, midi })}
                   aria-label={t("fretboardCell", { string, fret, note: noteNameForMidi(midi, language) })}
                 >

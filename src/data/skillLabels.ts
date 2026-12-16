@@ -1,4 +1,5 @@
 import type { MessageKey } from "../i18n";
+import type { ExerciseDifficulty } from "../types/curriculum";
 import type { SkillDomain } from "../types/music";
 
 /** Skill names shown on exercise cards and the progress grid. */
@@ -19,9 +20,16 @@ export const SKILL_FILTER_LABEL: Record<SkillDomain, MessageKey> = {
   harmony: "harmonyLabel",
 };
 
+export const DIFFICULTY_LABEL: Record<ExerciseDifficulty, MessageKey> = {
+  easy: "difficultyEasy",
+  medium: "difficultyMedium",
+  hard: "difficultyHard",
+};
+
 /**
  * Harmony drills are not tied to a curriculum day, so their titles live here
- * instead of in the day's Markdown lesson.
+ * instead of in the day's Markdown lesson. The fretboard drills are library
+ * items as well, so they follow the same convention.
  */
 export const EXERCISE_TITLE: Record<string, MessageKey> = {
   "harmony-quality-major-minor": "qualityBasicTitle",
@@ -29,6 +37,11 @@ export const EXERCISE_TITLE: Record<string, MessageKey> = {
   "harmony-arpeggio-triads": "arpeggioTitle",
   "harmony-strum-major-minor": "strumBasicTitle",
   "harmony-strum-triads": "strumTriadsTitle",
+  "fretboard-drill-outer-strings": "outerStringsTitle",
+  "fretboard-drill-twelfth-fret": "twelfthFretTitle",
+  "fretboard-drill-octave-no-b": "octaveNoBTitle",
+  "fretboard-drill-octave-b": "octaveBTitle",
+  "fretboard-drill-octave-mixed": "octaveMixedTitle",
 };
 
 export const QUALITY_LABEL: Record<"major" | "minor" | "diminished" | "augmented", MessageKey> = {

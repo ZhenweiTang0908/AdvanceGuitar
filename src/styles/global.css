@@ -320,6 +320,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .filter-row button { min-height: 42px; padding: 0.55rem 1.1rem; border: 2px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted); background: var(--color-surface); cursor: pointer; font-weight: 800; box-shadow: 0 3px 0 var(--color-border-shade); }
 .filter-row button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-border-shade); }
 .filter-row button.is-active { color: white; background: var(--color-brand); border-color: var(--color-brand); box-shadow: 0 3px 0 var(--color-brand-shade); }
+.filter-row + .filter-row { margin-top: calc(var(--space-3) * -1); }
+.filter-row__label { align-self: center; color: var(--color-text-muted); font-size: 0.85rem; font-weight: 800; }
 .domain-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .domain-card { padding: var(--space-4); border: 2px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: 0 4px 0 var(--color-border-shade); }
 .domain-card > div:first-child { display: flex; justify-content: space-between; gap: var(--space-3); }
@@ -685,6 +687,11 @@ kbd {
   color: var(--color-success-shade);
   box-shadow: inset 0 0 0 3px var(--color-success);
 }
+.fretboard__cell.is-reference {
+  background: var(--color-brand);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 3px var(--color-brand-shade);
+}
 .fretboard__marker {
   z-index: 0;
   display: flex;
@@ -770,6 +777,85 @@ kbd {
 .tuner-string.is-active strong { color: var(--color-action-shade); }
 .tuner-string.is-pinned { background: var(--color-action-soft); }
 .tuner-string:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-border-shade); }
+
+/* Vertical position diagram: a short fret window in chord-box orientation */
+.fret-diagram {
+  --fret-diagram-column: clamp(2rem, 9vw, 2.6rem);
+  --fret-diagram-row: clamp(2.1rem, 9vw, 2.6rem);
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+.fret-diagram__label { font-size: 1.05rem; font-weight: 850; color: var(--color-text); }
+.fret-diagram__grid {
+  display: grid;
+  grid-template-columns: 1.5rem repeat(6, var(--fret-diagram-column));
+  user-select: none;
+}
+.fret-diagram__corner,
+.fret-diagram__fret-number {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  padding-right: 0.45rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.fret-diagram__string-label {
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  padding-bottom: 0.35rem;
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 850;
+  line-height: 1.1;
+}
+.fret-diagram__string-label small { color: var(--color-text-muted); font-size: 0.64rem; font-weight: 750; }
+.fret-diagram__open-cell,
+.fret-diagram__cell { position: relative; display: grid; place-items: center; }
+.fret-diagram__open-cell { height: 1.7rem; }
+.fret-diagram__cell { height: var(--fret-diagram-row); border-bottom: 2px solid var(--color-border-strong); }
+.fret-diagram__cell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text-muted);
+  opacity: 0.55;
+}
+.fret-diagram__cell--nut { border-top: 6px solid var(--color-text); }
+.fret-diagram__cell--top { border-top: 2px solid var(--color-border-strong); }
+.fret-diagram__dot {
+  position: relative;
+  z-index: 1;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+.fret-diagram__open {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2.5px solid var(--color-text);
+  border-radius: 50%;
+}
+.fret-diagram-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: center;
+}
 
 /* Mobile refinements, kept last so they win over the component rules above. */
 

@@ -133,6 +133,21 @@ describe("ExercisePage", () => {
     for (let index = 0; index < 6; index += 1) answerFretboardRound();
     expect(screen.getByRole("link", { name: /Next exercise/ })).toHaveAttribute("href", "/exercise/day-1-ear?day=1");
   });
+
+  it("returns to the practice library when opened from the library", () => {
+    renderExercise("/exercise/day-1-fretboard?from=library");
+
+    expect(screen.getByRole("link", { name: /Back/ })).toHaveAttribute("href", "/library");
+  });
+
+  it("finishes a library exercise back into the practice library", () => {
+    renderExercise("/exercise/day-1-fretboard?from=library");
+    for (let index = 0; index < 8; index += 1) answerFretboardRound();
+
+    const link = screen.getByRole("link", { name: /Back to Practice library/ });
+    expect(link).toHaveAttribute("href", "/library");
+    expect(screen.queryByRole("link", { name: /Next exercise/ })).not.toBeInTheDocument();
+  });
 });
 
 describe("harmony drills", () => {

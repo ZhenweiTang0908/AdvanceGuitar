@@ -10,6 +10,15 @@ export interface HarmonySpec {
   qualities: readonly ChordQuality[];
 }
 
+export type ExerciseDifficulty = "easy" | "medium" | "hard";
+
+/** Standalone fretboard drills not tied to a curriculum day. */
+export type FretboardDrillMode = "outer-strings" | "twelfth-fret" | "octave-no-b" | "octave-b" | "octave-mixed";
+
+export interface FretboardSpec {
+  mode: FretboardDrillMode;
+}
+
 export interface CurriculumDay {
   day: number;
   week: number;
@@ -34,6 +43,9 @@ export interface ExerciseDefinition {
   phraseLength: number;
   timbres: readonly Timbre[];
   assessment: boolean;
+  difficulty: ExerciseDifficulty;
   /** Set only for skill "harmony"; the other skills are driven by the note pool. */
   harmony?: HarmonySpec;
+  /** Set for standalone fretboard drills; day exercises use plain note location. */
+  fretboard?: FretboardSpec;
 }
