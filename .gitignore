@@ -11,3 +11,11 @@ tutorial-output/
 # Local-only material: recorded samples and personal notes
 /samples/
 /docs/ear-training-plan.md
+
+# Personal documents and loose recordings kept out of version control
+/*.pdf
+/*.m4a
+/*.wav
+/*.mp3
+/*.ogg
+/chord-session*.json
