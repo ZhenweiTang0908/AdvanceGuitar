@@ -7,6 +7,10 @@ export interface FretMark {
   string: number;
   /** 0 = open string; 1 and up = fret number. */
   fret: number;
+  /** Optional role label drawn inside the dot, e.g. "R", "3", "b3", or "5". */
+  tone?: string;
+  /** Root markers use the accent colour, as in the guide's chord shapes. */
+  isRoot?: boolean;
 }
 
 export interface FretDiagramProps {
@@ -28,6 +32,14 @@ function markKey(string: number, fret: number): string {
   return `${string}:${fret}`;
 }
 
+function dotClassName(mark: FretMark): string {
+  return [
+    "fret-diagram__dot",
+    mark.tone ? "fret-diagram__dot--labeled" : "",
+    mark.isRoot ? "fret-diagram__dot--root" : "",
+  ].filter(Boolean).join(" ");
+}
+
 /**
  * Vertical position diagram (chord-box style) for a short window of frets.
  * Strings run left to right from the low E to the high E and the frets run
@@ -45,17 +57,17 @@ export function FretDiagram({ marks = [], fromFret = DEFAULT_FROM_FRET, toFret =
       .filter((mark) => mark.string >= 1 && mark.string <= 6 && mark.fret >= start && mark.fret <= end)
       .map((mark) => [markKey(mark.string, mark.fret), mark]),
   ).values()];
-  const pressed = new Set(shown.filter((mark) => mark.fret > 0).map((mark) => markKey(mark.string, mark.fret)));
-  const open = new Set(shown.filter((mark) => mark.fret === 0).map((mark) => mark.string));
+  const pressed = new Map(shown.filter((mark) => mark.fret > 0).map((mark) => [markKey(mark.string, mark.fret), mark]));
+  const open = new Map(shown.filter((mark) => mark.fret === 0).map((mark) => [mark.string, mark]));
 
   const firstFret = Math.max(1, start);
   const frets = Array.from({ length: Math.max(0, end - firstFret + 1) }, (_, index) => firstFret + index);
 
   const described = [...shown]
     .sort((left, right) => right.string - left.string || left.fret - right.fret)
-    .map((mark) => (mark.fret === 0
+    .map((mark) => `${mark.fret === 0
       ? t("fretDiagramOpen", { string: mark.string })
-      : t("fretboardPosition", { string: mark.string, fret: mark.fret })))
+      : t("fretboardPosition", { string: mark.string, fret: mark.fret })}${mark.tone ? ` (${mark.tone})` : ""}`)
     .join(", ");
   const ariaLabel = [label, described].filter(Boolean).join(": ") || t("positionDiagramsTitle");
 
@@ -73,11 +85,18 @@ export function FretDiagram({ marks = [], fromFret = DEFAULT_FROM_FRET, toFret =
         {start === 0 ? (
           <>
             <span className="fret-diagram__fret-number" aria-hidden="true">0</span>
-            {STRINGS.map((string) => (
-              <span key={`open-${string}`} className="fret-diagram__open-cell" aria-hidden="true">
-                {open.has(string) ? <span className="fret-diagram__open" /> : null}
-              </span>
-            ))}
+            {STRINGS.map((string) => {
+              const openMark = open.get(string);
+              return (
+                <span key={`open-${string}`} className="fret-diagram__open-cell" aria-hidden="true">
+                  {openMark ? (
+                    openMark.tone || openMark.isRoot
+                      ? <span className={dotClassName(openMark)}>{openMark.tone ?? ""}</span>
+                      : <span className="fret-diagram__open" />
+                  ) : null}
+                </span>
+              );
+            })}
           </>
         ) : null}
         {frets.map((fret) => (
@@ -90,9 +109,10 @@ export function FretDiagram({ marks = [], fromFret = DEFAULT_FROM_FRET, toFret =
                 isFirstFret && start === 0 ? "fret-diagram__cell--nut" : "",
                 isFirstFret && start > 0 ? "fret-diagram__cell--top" : "",
               ].filter(Boolean).join(" ");
+              const pressedMark = pressed.get(markKey(string, fret));
               return (
                 <span key={`cell-${string}-${fret}`} className={className} aria-hidden="true">
-                  {pressed.has(markKey(string, fret)) ? <span className="fret-diagram__dot" /> : null}
+                  {pressedMark ? <span className={dotClassName(pressedMark)}>{pressedMark.tone ?? ""}</span> : null}
                 </span>
               );
             })}

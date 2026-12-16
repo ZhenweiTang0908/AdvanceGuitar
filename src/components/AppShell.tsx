@@ -1,4 +1,4 @@
-import { AudioLines, BookOpen, ChartNoAxesCombined, CircleHelp, Library, Settings } from "lucide-react";
+import { AudioLines, BookOpen, ChartNoAxesCombined, CircleHelp, Library, Settings, Wrench } from "lucide-react";
 import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { MascotPicko } from "./MascotPicko";
@@ -10,6 +10,7 @@ export function AppShell() {
     { to: "/", label: t("today"), icon: AudioLines, end: true },
     { to: "/stage/1", label: t("curriculum"), icon: BookOpen },
     { to: "/library", label: t("library"), mobileLabel: t("navLibrary"), icon: Library },
+    { to: "/tools", label: t("toolsTitle"), mobileLabel: t("navTools"), icon: Wrench },
     { to: "/progress", label: t("progress"), icon: ChartNoAxesCombined },
   ];
   return (

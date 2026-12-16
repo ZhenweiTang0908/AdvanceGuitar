@@ -74,4 +74,12 @@ describe("LibraryPage", () => {
     expect(container.querySelector('a[href="/exercise/day-1-fretboard?from=library"]')).not.toBeNull();
     expect(container.querySelector('a[href="/exercise/fretboard-drill-octave-mixed?from=library"]')).not.toBeNull();
   });
+
+  it("hosts only the exercise catalogue, not the practice tools", () => {
+    renderLibrary();
+
+    expect(screen.queryByRole("link", { name: /Practice tools/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open the fretboard/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /BPM/ })).toBeNull();
+  });
 });

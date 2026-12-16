@@ -39,7 +39,7 @@ export function FretboardPage() {
 
   return (
     <div className="page">
-      <PageHeader eyebrow={t("audioTools")} title={t("fretboardTitle")} description={t("fretboardDescription")} />
+      <PageHeader eyebrow={t("guitarTools")} title={t("fretboardTitle")} description={t("fretboardDescription")} />
 
       <Fretboard onPress={handlePress} active={active} highlighted={highlighted} showNoteNames={showNoteNames} showAccidentals={showAccidentals} />
 

@@ -70,7 +70,7 @@ export function TunerPage() {
 
   return (
     <div className="page">
-      <PageHeader eyebrow={t("audioTools")} title={t("tunerTitle")} description={t("tunerDescription")} />
+      <PageHeader eyebrow={t("guitarTools")} title={t("tunerTitle")} description={t("tunerDescription")} />
 
       <section className={`panel tuner-panel${inTune ? " is-in-tune" : ""}`}>
         <div className="tuner-actions">

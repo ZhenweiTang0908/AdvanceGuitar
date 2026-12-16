@@ -19,8 +19,10 @@ test("highlights every C and clears the highlight", async ({ page }) => {
   await expect(page.locator(".fretboard__cell.is-highlighted")).toHaveCount(0);
 });
 
-test("is reachable from the practice library", async ({ page }) => {
+test("is reachable from the main navigation", async ({ page }) => {
   await page.goto("/#/library");
+  await page.locator("nav:visible").getByRole("link", { name: /Practice tools/ }).click();
+  await expect(page).toHaveURL(/#\/tools$/);
   await page.getByRole("link", { name: /Open the fretboard/ }).click();
 
   await expect(page).toHaveURL(/#\/fretboard$/);

@@ -81,4 +81,34 @@ describe("FretDiagram", () => {
 
     expect(labels[4]).toBe("2H");
   });
+
+  it("labels chord tones inside the dots and accents roots", () => {
+    const { container } = renderDiagram(
+      <FretDiagram
+        label="C shape"
+        fromFret={1}
+        toFret={5}
+        marks={[
+          { string: 5, fret: 5, tone: "R", isRoot: true },
+          { string: 4, fret: 4, tone: "3" },
+        ]}
+      />,
+    );
+
+    const root = container.querySelector(".fret-diagram__dot--root");
+    expect(root).toHaveTextContent("R");
+    expect(root).toHaveClass("fret-diagram__dot--labeled");
+    expect(container.querySelectorAll(".fret-diagram__dot--labeled")).toHaveLength(2);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/^C shape: String 5 · fret 5 \(R\)/);
+  });
+
+  it("can label an open string when it is a chord tone", () => {
+    const { container } = renderDiagram(
+      <FretDiagram marks={[{ string: 4, fret: 0, tone: "R", isRoot: true }]} />,
+    );
+
+    expect(container.querySelector(".fret-diagram__dot--root")).toHaveTextContent("R");
+    expect(container.querySelectorAll(".fret-diagram__open")).toHaveLength(0);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/String 4 · open \(R\)/);
+  });
 });

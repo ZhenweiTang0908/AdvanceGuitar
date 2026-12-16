@@ -18,6 +18,7 @@ test("keeps the microphone open while navigating between pages", async ({ page }
   await expect(page.locator(".mic-readout strong")).toHaveText("Listening", { timeout: 10_000 });
 
   await page.locator("nav:visible").getByRole("link", { name: /Practice library/ }).click();
+  await page.locator("nav:visible").getByRole("link", { name: /Practice tools/ }).click();
   await page.getByRole("link", { name: /Open the tuner/ }).click();
 
   await expect(page).toHaveURL(/#\/tuner$/);
