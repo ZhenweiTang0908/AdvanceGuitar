@@ -14,6 +14,7 @@ tutorial-output/
 
 # Personal documents and loose recordings kept out of version control
 /*.pdf
+/*.png
 /*.m4a
 /*.wav
 /*.mp3
