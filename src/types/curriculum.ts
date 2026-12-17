@@ -15,8 +15,12 @@ export type ExerciseDifficulty = "easy" | "medium" | "hard";
 /** Standalone fretboard drills not tied to a curriculum day. */
 export type FretboardDrillMode = "outer-strings" | "twelfth-fret" | "octave-no-b" | "octave-b" | "octave-mixed" | "all-rules";
 
+export type FretboardMixedMix = "standard" | "balanced" | "octave-focus";
+
 export interface FretboardSpec {
   mode: FretboardDrillMode;
+  /** Rule quota used when mode is "all-rules". */
+  mix?: FretboardMixedMix;
 }
 
 export interface CurriculumDay {

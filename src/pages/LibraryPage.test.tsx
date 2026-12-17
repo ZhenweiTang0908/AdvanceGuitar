@@ -25,14 +25,23 @@ beforeEach(() => localStorage.clear());
 
 describe("LibraryPage", () => {
   it("lists the fretboard drills taken from the guide", () => {
-    renderLibrary();
+    const { container } = renderLibrary();
+    const ids = [
+      "fretboard-drill-outer-strings",
+      "fretboard-drill-twelfth-fret",
+      "fretboard-drill-octave-no-b",
+      "fretboard-drill-octave-b",
+      "fretboard-drill-octave-mixed",
+      "fretboard-drill-all-rules",
+      "fretboard-drill-all-rules-balanced",
+      "fretboard-drill-all-rules-octave",
+    ];
 
-    expect(screen.getByText("Outer strings: the same note name")).toBeInTheDocument();
-    expect(screen.getByText("Octave at fret 12")).toBeInTheDocument();
-    expect(screen.getByText("Octave shapes without the B string")).toBeInTheDocument();
-    expect(screen.getByText("Octave shapes across the B string")).toBeInTheDocument();
-    expect(screen.getByText("Octave shapes: both directions")).toBeInTheDocument();
-    expect(screen.getByText("All rules: mixed review")).toBeInTheDocument();
+    for (const id of ids) {
+      const card = container.querySelector(`a[href="/exercise/${id}?from=library"]`);
+      expect(card).not.toBeNull();
+      expect(card?.querySelector("strong")?.textContent).toBe("Fretboard");
+    }
   });
 
   it("filters phrases by how many notes the answer has to fill", () => {
@@ -59,15 +68,24 @@ describe("LibraryPage", () => {
     const difficultyGroup = screen.getByRole("group", { name: "Filter by difficulty" });
 
     fireEvent.click(within(skillGroup).getByRole("button", { name: "Fretboard" }));
-    expect(cardCount(container)).toBe(34);
+    expect(cardCount(container)).toBe(36);
 
     fireEvent.click(within(difficultyGroup).getByRole("button", { name: "Easy" }));
-    expect(cardCount(container)).toBe(6);
-    expect(screen.getByText("Octave shapes: both directions")).toBeInTheDocument();
-    expect(screen.getByText("All rules: mixed review")).toBeInTheDocument();
+    expect(cardCount(container)).toBe(8);
+    const easyTitles = [...container.querySelectorAll(".exercise-card__copy strong")].map((node) => node.textContent);
+    expect(easyTitles).toEqual(Array(8).fill("Fretboard"));
 
     fireEvent.click(within(difficultyGroup).getByRole("button", { name: "Medium" }));
     expect(cardCount(container)).toBe(28);
+  });
+
+  it("uses the simple skill name as the title of library drills", () => {
+    const { container } = renderLibrary();
+    const skillGroup = screen.getByRole("group", { name: "Filter by skill" });
+
+    fireEvent.click(within(skillGroup).getByRole("button", { name: "Harmony" }));
+    const harmonyTitles = [...container.querySelectorAll(".exercise-card__copy strong")].map((node) => node.textContent);
+    expect(harmonyTitles).toEqual(Array(5).fill("Harmony"));
   });
 
   it("links day exercises with their library origin", () => {
@@ -76,6 +94,8 @@ describe("LibraryPage", () => {
     expect(container.querySelector('a[href="/exercise/day-1-fretboard?from=library"]')).not.toBeNull();
     expect(container.querySelector('a[href="/exercise/fretboard-drill-octave-mixed?from=library"]')).not.toBeNull();
     expect(container.querySelector('a[href="/exercise/fretboard-drill-all-rules?from=library"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/exercise/fretboard-drill-all-rules-balanced?from=library"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/exercise/fretboard-drill-all-rules-octave?from=library"]')).not.toBeNull();
   });
 
   it("labels both filter rows", () => {

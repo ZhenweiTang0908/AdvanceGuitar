@@ -156,35 +156,42 @@ describe("fretboard drills from the guide", () => {
     }
   });
 
-  it("mixes all rules in one easy review round", () => {
-    const found = drill("fretboard-drill-all-rules");
-    const questions = buildFretboardQuestions(found, "en");
+  const MIXED_CASES = [
+    { id: "fretboard-drill-all-rules", counts: { outer: 2, twelfth: 1, "octave-no-b": 2, "octave-b": 3 } },
+    { id: "fretboard-drill-all-rules-balanced", counts: { outer: 2, twelfth: 2, "octave-no-b": 2, "octave-b": 2 } },
+    { id: "fretboard-drill-all-rules-octave", counts: { outer: 1, twelfth: 1, "octave-no-b": 3, "octave-b": 3 } },
+  ] as const;
 
-    expect(questions).toHaveLength(8);
-    const kinds = questions.map((question) => {
-      const reference = question.reference;
-      if (!reference) throw new Error("Mixed review question is missing its reference key");
-      if (reference.string !== question.string && reference.fret === question.fret) return "outer";
-      if (reference.string === question.string && reference.fret === 0 && question.fret === 12) return "twelfth";
-      const shift = Math.abs(question.fret - reference.fret);
-      if (Math.abs(question.string - reference.string) === 2 && shift === 2) return "octave-no-b";
-      if (Math.abs(question.string - reference.string) === 2 && shift === 3) return "octave-b";
-      return "unknown";
+  for (const mixedCase of MIXED_CASES) {
+    it(`mixes all rules in ${mixedCase.id}`, () => {
+      const found = drill(mixedCase.id);
+      const questions = buildFretboardQuestions(found, "en");
+
+      expect(questions).toHaveLength(8);
+      const kinds = questions.map((question) => {
+        const reference = question.reference;
+        if (!reference) throw new Error("Mixed review question is missing its reference key");
+        if (reference.string !== question.string && reference.fret === question.fret) return "outer";
+        if (reference.string === question.string && reference.fret === 0 && question.fret === 12) return "twelfth";
+        const shift = Math.abs(question.fret - reference.fret);
+        if (Math.abs(question.string - reference.string) === 2 && shift === 2) return "octave-no-b";
+        if (Math.abs(question.string - reference.string) === 2 && shift === 3) return "octave-b";
+        return "unknown";
+      });
+
+      for (const [kind, count] of Object.entries(mixedCase.counts)) {
+        expect(kinds.filter((value) => value === kind)).toHaveLength(count);
+      }
+      expect(kinds).not.toContain("unknown");
+      for (const question of questions) {
+        expect(question.fret).toBeGreaterThanOrEqual(0);
+        expect(question.fret).toBeLessThanOrEqual(12);
+        expect(question.reference!.fret).toBeGreaterThanOrEqual(0);
+        expect(question.reference!.fret).toBeLessThanOrEqual(12);
+        expect(question.targetMidi).toBe(midiForPosition(question.string, question.fret));
+      }
     });
-
-    expect(kinds.filter((kind) => kind === "outer")).toHaveLength(2);
-    expect(kinds.filter((kind) => kind === "twelfth")).toHaveLength(1);
-    expect(kinds.filter((kind) => kind === "octave-no-b")).toHaveLength(2);
-    expect(kinds.filter((kind) => kind === "octave-b")).toHaveLength(3);
-    expect(kinds).not.toContain("unknown");
-    for (const question of questions) {
-      expect(question.fret).toBeGreaterThanOrEqual(0);
-      expect(question.fret).toBeLessThanOrEqual(12);
-      expect(question.reference!.fret).toBeGreaterThanOrEqual(0);
-      expect(question.reference!.fret).toBeLessThanOrEqual(12);
-      expect(question.targetMidi).toBe(midiForPosition(question.string, question.fret));
-    }
-  });
+  }
 });
 
 describe("buildChordQuestions", () => {

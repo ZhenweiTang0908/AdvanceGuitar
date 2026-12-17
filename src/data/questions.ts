@@ -1,5 +1,5 @@
 import { PITCH_NOTES, type NoteName, type Timbre } from "../types/music";
-import type { ExerciseDefinition } from "../types/curriculum";
+import type { ExerciseDefinition, FretboardMixedMix } from "../types/curriculum";
 import { midiForPosition, noteNameForMidi, pitchClassName } from "../music/fretboard";
 import { pickSeeded, seededRandom, shuffleSeeded } from "./random";
 import { phrasesFor } from "./phraseBank";
@@ -224,19 +224,42 @@ function fretboardDrillPrompt(pair: FretboardPair, language: Language): string {
 type FretboardDrillKind = "outer-strings" | "twelfth-fret" | "octave-no-b" | "octave-b";
 
 /**
- * One mixed review round of eight questions covers every rule, with the
- * octave shapes (the harder part) repeated more often.
+ * Mixed review rounds always contain every rule. The standard mix leans on
+ * octave shapes, the balanced mix gives each rule two questions, and the
+ * octave-focus mix spends six of eight questions on the B/no-B shapes.
  */
-const ALL_RULES_SEQUENCE: readonly FretboardDrillKind[] = [
-  "outer-strings",
-  "twelfth-fret",
-  "octave-no-b",
-  "octave-b",
-  "octave-no-b",
-  "octave-b",
-  "outer-strings",
-  "octave-b",
-];
+const ALL_RULES_SEQUENCES: Record<FretboardMixedMix, readonly FretboardDrillKind[]> = {
+  standard: [
+    "outer-strings",
+    "twelfth-fret",
+    "octave-no-b",
+    "octave-b",
+    "octave-no-b",
+    "octave-b",
+    "outer-strings",
+    "octave-b",
+  ],
+  balanced: [
+    "outer-strings",
+    "twelfth-fret",
+    "octave-no-b",
+    "octave-b",
+    "outer-strings",
+    "twelfth-fret",
+    "octave-no-b",
+    "octave-b",
+  ],
+  "octave-focus": [
+    "octave-no-b",
+    "octave-b",
+    "octave-no-b",
+    "outer-strings",
+    "octave-b",
+    "octave-no-b",
+    "twelfth-fret",
+    "octave-b",
+  ],
+};
 
 function pairsForDrillKind(kind: FretboardDrillKind): FretboardPair[] {
   if (kind === "outer-strings") return outerStringPairs();
@@ -266,9 +289,10 @@ function mixedRuleFretboardQuestions(exercise: ExerciseDefinition, language: Lan
     ]),
   );
   const cursors = new Map<FretboardDrillKind, number>();
+  const sequence = ALL_RULES_SEQUENCES[exercise.fretboard?.mix ?? "standard"];
 
   return Array.from({ length: exercise.rounds }, (_, index) => {
-    const kind = ALL_RULES_SEQUENCE[index % ALL_RULES_SEQUENCE.length];
+    const kind = sequence[index % sequence.length];
     const pool = pools.get(kind);
     if (!pool) throw new Error(`No ${kind} targets available for exercise ${exercise.id}`);
     const cursor = cursors.get(kind) ?? 0;

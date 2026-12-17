@@ -26,25 +26,6 @@ export const DIFFICULTY_LABEL: Record<ExerciseDifficulty, MessageKey> = {
   hard: "difficultyHard",
 };
 
-/**
- * Harmony drills are not tied to a curriculum day, so their titles live here
- * instead of in the day's Markdown lesson. The fretboard drills are library
- * items as well, so they follow the same convention.
- */
-export const EXERCISE_TITLE: Record<string, MessageKey> = {
-  "harmony-quality-major-minor": "qualityBasicTitle",
-  "harmony-quality-triads": "qualityTriadsTitle",
-  "harmony-arpeggio-triads": "arpeggioTitle",
-  "harmony-strum-major-minor": "strumBasicTitle",
-  "harmony-strum-triads": "strumTriadsTitle",
-  "fretboard-drill-outer-strings": "outerStringsTitle",
-  "fretboard-drill-twelfth-fret": "twelfthFretTitle",
-  "fretboard-drill-octave-no-b": "octaveNoBTitle",
-  "fretboard-drill-octave-b": "octaveBTitle",
-  "fretboard-drill-octave-mixed": "octaveMixedTitle",
-  "fretboard-drill-all-rules": "allRulesTitle",
-};
-
 export const QUALITY_LABEL: Record<"major" | "minor" | "diminished" | "augmented", MessageKey> = {
   major: "qualityMajor",
   minor: "qualityMinor",

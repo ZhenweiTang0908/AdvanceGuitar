@@ -10,6 +10,60 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 .app-shell { min-height: 100vh; min-height: 100dvh; }
+
+/* In-app landscape mode: on a portrait phone, rotate the shell so the neck gets landscape width. */
+@media (orientation: portrait) {
+  html.is-landscape,
+  html.is-landscape body { overflow: hidden; }
+  html.is-landscape .app-shell {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--color-canvas);
+    transform: translateX(100vw) rotate(90deg);
+    transform: translateX(100dvw) rotate(90deg);
+    transform-origin: top left;
+  }
+  html.is-landscape .sidebar { display: none; }
+  html.is-landscape .main-content { min-height: 0; margin-left: 0; }
+}
+/* Keep the landscape workspace focused on the neck: no bottom bar over the fretboard. */
+html.is-landscape .bottom-nav { display: none; }
+html.is-landscape .main-content { padding-bottom: 0; }
+html.is-landscape .page {
+  padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+}
+html.is-landscape .page-header { align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: nowrap; }
+html.is-landscape .page-header > div:first-child { min-width: 0; }
+html.is-landscape .page-header .eyebrow,
+html.is-landscape .page-header p:not(.eyebrow) { display: none; }
+html.is-landscape .page-header h1 { font-size: 1.25rem; line-height: 1.1; }
+html.is-landscape .page-header__actions { flex-wrap: nowrap; }
+html.is-landscape .page-header .button { min-height: 36px; padding: 0.4rem 0.75rem; }
+html.is-landscape .round-progress { display: none; }
+html.is-landscape .round-info-bar { margin: 0 0 2px; }
+html.is-landscape .round-info-bar .round-label { margin: 0; font-size: 0.72rem; }
+html.is-landscape .practice-panel { padding: 6px 10px; }
+html.is-landscape .practice-panel__header { align-items: center; gap: 8px; }
+html.is-landscape .practice-panel__header .eyebrow { display: none; }
+html.is-landscape .practice-panel__header h2 { font-size: 0.9rem; line-height: 1.2; }
+html.is-landscape .practice-instruction { display: none; }
+html.is-landscape .fretboard-shell { padding: 4px; border-radius: var(--radius-md); }
+html.is-landscape .fretboard {
+  grid-template-columns: 48px repeat(13, minmax(38px, 1fr));
+  grid-template-rows: 20px repeat(6, 42px);
+  min-width: 560px;
+}
+html.is-landscape .fretboard__label { font-size: 0.78rem; }
+html.is-landscape .fretboard__cell { font-size: 1.05rem; }
+html.is-landscape .fretboard__marker span { width: 8px; height: 8px; }
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -634,7 +688,9 @@ kbd {
 }
 .fretboard__corner {
   position: sticky;
-  left: 0;
+  /* Reach over the shell's horizontal padding so scrolled cells cannot peek
+     out to the left of the sticky column. */
+  left: calc(var(--space-2) * -1);
   z-index: 2;
   background: var(--color-surface);
   border-right: 2px solid var(--color-border-strong);
@@ -642,7 +698,7 @@ kbd {
 }
 .fretboard__label {
   position: sticky;
-  left: 0;
+  left: calc(var(--space-2) * -1);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -665,10 +721,10 @@ kbd {
   border-right: 1px solid var(--color-border-strong);
   border-bottom: 1px solid var(--color-border);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font: inherit;
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-size: 1.3rem;
+  font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color var(--transition-fast), color var(--transition-fast);

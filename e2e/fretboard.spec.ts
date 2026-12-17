@@ -67,3 +67,65 @@ test("shows a marked key on a fretboard drill and accepts the matching octave sh
   await page.getByRole("button", { name: new RegExp(`String ${targetString}, fret ${targetFret}:`) }).click();
   await expect(page.getByText(/Round 2 of 8/)).toBeVisible();
 });
+
+test("toggles landscape mode to fit the whole neck on a portrait phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/fretboard");
+  const shell = page.locator(".fretboard-shell");
+  await expect.poll(() => shell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+  await page.getByRole("button", { name: "Landscape", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass("is-landscape");
+  await expect(page.getByRole("button", { name: "Exit landscape", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => shell.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+
+  await page.getByRole("button", { name: "Exit landscape", exact: true }).click();
+  await expect(page.locator("html")).not.toHaveClass("is-landscape");
+  await expect.poll(() => shell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+});
+
+test("keeps the whole exercise fretboard visible in landscape mode", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/exercise/day-1-fretboard?day=1");
+  await page.getByRole("button", { name: "Landscape", exact: true }).click();
+  await page.setViewportSize({ width: 844, height: 390 });
+
+  await expect(page.locator(".bottom-nav")).toBeHidden();
+  const box = await page.locator(".fretboard-shell").boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(844);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(390);
+});
+
+test("scrolls the starting reference key into view on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/exercise/fretboard-drill-all-rules?from=library");
+  await expect(page.getByText(/Round 1 of 8/)).toBeVisible();
+  const shell = page.locator(".fretboard-shell");
+
+  await expect.poll(() => shell.evaluate((element) => {
+    const reference = element.querySelector(".fretboard__cell.is-reference");
+    if (!reference) return false;
+    const shellRect = element.getBoundingClientRect();
+    const referenceRect = reference.getBoundingClientRect();
+    return referenceRect.left >= shellRect.left - 1 && referenceRect.right <= shellRect.right + 1;
+  })).toBe(true);
+});
+
+test("scrolls the revealed answer key into view on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/exercise/fretboard-drill-twelfth-fret?from=library");
+  await expect(page.getByText(/Round 1 of 6/)).toBeVisible();
+  const shell = page.locator(".fretboard-shell");
+
+  await page.getByRole("button", { name: /Show answer/ }).click();
+  await expect.poll(() => shell.evaluate((element) => {
+    const target = element.querySelector(".fretboard__cell.is-target");
+    if (!target) return false;
+    const shellRect = element.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    return targetRect.left >= shellRect.left - 1 && targetRect.right <= shellRect.right + 1;
+  })).toBe(true);
+});

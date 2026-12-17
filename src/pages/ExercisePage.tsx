@@ -8,10 +8,11 @@ import { isWithinTolerance } from "../audio/pitchDetection";
 import { noteNameForMidi, pitchClassName, type FretPosition } from "../music/fretboard";
 import { matchesPitchClassSequence } from "../music/chords";
 import { PageHeader } from "../components/PageHeader";
+import { LandscapeToggle } from "../components/LandscapeToggle";
 import { getExercise } from "../data/exercises";
 import { buildChordQuestions, buildFretboardQuestions, buildNoteQuestions, buildPhraseQuestions } from "../data/questions";
 import { buildArpeggioQuestions, buildQualityQuestions } from "../data/harmony";
-import { EXERCISE_TITLE, QUALITY_LABEL, SKILL_LABEL } from "../data/skillLabels";
+import { QUALITY_LABEL, SKILL_LABEL } from "../data/skillLabels";
 import { recordChord } from "../audio/chord/chordSession";
 import type { PitchCaptureResult } from "../hooks/usePitchCapture";
 import { useMicrophone } from "../microphone/MicrophoneProvider";
@@ -92,12 +93,9 @@ function ExerciseSession() {
   if (!exercise) {
     return <Navigate to="/library" replace />;
   }
-  const titleKey = EXERCISE_TITLE[exercise.id];
-  const exerciseTitle = titleKey ? t(titleKey)
-    : exercise.skill === "ear" ? t(SKILL_LABEL.ear)
+  const exerciseTitle = exercise.skill === "ear" ? t(SKILL_LABEL.ear)
     : exercise.skill === "phrase" ? (exercise.day >= 20 ? t("sixNotePhrases") : t(SKILL_LABEL.phrase))
-    : exercise.skill === "fretboard" ? t(SKILL_LABEL.fretboard)
-    : exercise.skill === "harmony" ? t(SKILL_LABEL.harmony) : t(SKILL_LABEL.chord);
+    : t(SKILL_LABEL[exercise.skill]);
 
   function handleRound(outcome: RoundOutcome) {
     if (outcome.correct) {
@@ -147,7 +145,12 @@ function ExerciseSession() {
       <PageHeader
         eyebrow={exercise.day > 0 ? t("weekDay", { week: Math.ceil(exercise.day / 7), day: exercise.day }) : t(SKILL_LABEL[exercise.skill])}
         title={exerciseTitle}
-        actions={<Link className="button button--secondary" to={backTarget}><ArrowLeft size={16} />{t("goBack")}</Link>}
+        actions={(
+          <>
+            {exercise.skill === "fretboard" ? <LandscapeToggle /> : null}
+            <Link className="button button--secondary" to={backTarget}><ArrowLeft size={16} />{t("goBack")}</Link>
+          </>
+        )}
       />
       {finished ? (
         <CompletionPanel exercise={exercise} day={contextDay} scores={roundScores} onRestart={restart} fromLibrary={fromLibrary} />
@@ -722,7 +725,7 @@ function QualityRound({ exercise, roundIndex, onRound, microphone }: { exercise:
   return (
     <section className="practice-panel panel">
       <div className="practice-panel__header">
-        <div><p className="eyebrow">{t(EXERCISE_TITLE[exercise.id])}</p><h2>{t("qualityPrompt")}</h2></div>
+        <div><p className="eyebrow">{t(SKILL_LABEL.harmony)}</p><h2>{t("qualityPrompt")}</h2></div>
         <div className="button-row">
           <button className="button button--quiet" type="button" onClick={() => void playChordArpeggio()}>
             {t("playArpeggio")} <span className="keycap-badge">A</span>
@@ -906,7 +909,7 @@ function StrumRound({ exercise, roundIndex, onRound, microphone }: { exercise: E
   return (
     <section className="practice-panel panel">
       <div className="practice-panel__header">
-        <div><p className="eyebrow">{t(EXERCISE_TITLE[exercise.id])}</p><h2>{t("strumPrompt")}</h2></div>
+        <div><p className="eyebrow">{t(SKILL_LABEL.harmony)}</p><h2>{t("strumPrompt")}</h2></div>
         <div className="button-row">
           <button className="button button--quiet" type="button" onClick={() => void playChordArpeggio()}>
             {t("playArpeggio")} <span className="keycap-badge">A</span>

@@ -27,14 +27,19 @@ export function Fretboard({ onPress, active = null, reference = null, target = n
   const { t, language } = useI18n();
   const shellRef = useRef<HTMLDivElement | null>(null);
 
-  // Bring a revealed answer into view on narrow screens, where the neck scrolls.
+  // On narrow screens the neck scrolls: bring the reference key into view when
+  // the round starts, and the answer key when the solution is revealed.
   useEffect(() => {
     const shell = shellRef.current;
-    if (!shell || !target) return;
-    const cell = shell.querySelector<HTMLElement>(`[data-position="${target.string}-${target.fret}"]`);
+    const focus = target ?? reference;
+    if (!shell || !focus) return;
+    const cell = shell.querySelector<HTMLElement>(`[data-position="${focus.string}-${focus.fret}"]`);
     if (!cell) return;
-    shell.scrollLeft = cell.offsetLeft - (shell.clientWidth - cell.offsetWidth) / 2;
-  }, [target?.string, target?.fret]);
+    const shellRect = shell.getBoundingClientRect();
+    const cellRect = cell.getBoundingClientRect();
+    const cellCenter = cellRect.left - shellRect.left + shell.scrollLeft + cellRect.width / 2;
+    shell.scrollLeft = cellCenter - shell.clientWidth / 2;
+  }, [reference?.string, reference?.fret, target?.string, target?.fret]);
 
   return (
     <div className="fretboard-shell" ref={shellRef}>

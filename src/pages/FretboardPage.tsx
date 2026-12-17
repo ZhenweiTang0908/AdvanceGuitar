@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { Fretboard } from "../components/Fretboard";
+import { LandscapeToggle } from "../components/LandscapeToggle";
 import { playTone, resumeAudio } from "../audio/engine";
 import { useI18n, type MessageKey } from "../i18n";
 import { FRET_COUNT, noteNameForMidi, type FretPosition } from "../music/fretboard";
@@ -44,7 +45,12 @@ export function FretboardPage() {
 
   return (
     <div className="page">
-      <PageHeader eyebrow={t("guitarTools")} title={t("fretboardTitle")} description={t("fretboardDescription")} />
+      <PageHeader
+        eyebrow={t("guitarTools")}
+        title={t("fretboardTitle")}
+        description={t("fretboardDescription")}
+        actions={<LandscapeToggle />}
+      />
 
       <Fretboard
         onPress={handlePress}
