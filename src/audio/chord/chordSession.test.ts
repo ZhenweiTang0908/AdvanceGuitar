@@ -31,11 +31,10 @@ describe("chord session store", () => {
     expect(chordSession()[0]?.heard).toBeNull();
   });
 
-  it("persists so a page reload does not lose the session", () => {
+  it("keeps the session in memory only", () => {
     recordChord(entry);
 
-    const raw = localStorage.getItem("advance-guitar:chord-session:v1");
-    expect(JSON.parse(raw ?? "[]")).toHaveLength(1);
+    expect(localStorage.getItem("advance-guitar:chord-session:v1")).toBeNull();
   });
 
   it("exports valid JSON", () => {

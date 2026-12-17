@@ -67,23 +67,6 @@ export function playChord(midis: readonly number[], timbre: Timbre = "piano", du
   for (const midi of midis) playTone({ midi, timbre, duration, delay, volume: 0.08 });
 }
 
-const CADENCE: readonly (readonly number[])[] = [
-  [48, 52, 55],
-  [53, 57, 60],
-  [55, 59, 62],
-  [48, 52, 55],
-];
-
-export function playCadence(): void {
-  CADENCE.forEach((chord, index) => playChord(chord, "piano", 0.75, index * 0.8));
-  playTone({ midi: 60, timbre: "piano", delay: 3.25, duration: 1, volume: 0.18 });
-}
-
-export function playTonic(): void {
-  playChord([48, 52, 55], "piano", 0.8);
-  playTone({ midi: 60, timbre: "piano", delay: 0.85, duration: 0.9, volume: 0.2 });
-}
-
 export function playSequence(midis: readonly number[], timbre: Timbre, noteDuration = 0.6, gap = 0.08): number {
   midis.forEach((midi, index) => playTone({ midi, timbre, delay: index * (noteDuration + gap), duration: noteDuration }));
   return midis.length * (noteDuration + gap);
@@ -99,11 +82,44 @@ export function playTimedSequence(midis: readonly number[], timbre: Timbre, dura
   return cursor;
 }
 
-export function playMetronome(bpm: 60 | 72 | 84, beats = 8): void {
-  const interval = 60 / bpm;
-  for (let index = 0; index < beats; index += 1) {
-    playTone({ midi: index % 4 === 0 ? 84 : 79, timbre: "pure", delay: index * interval, duration: 0.06, volume: 0.1 });
+const METRONOME_LOOKAHEAD = 0.15;
+const METRONOME_SCHEDULE_MS = 40;
+
+let metronomeTimer: number | null = null;
+
+/** Stops the running metronome, if any. */
+export function stopMetronome(): void {
+  if (metronomeTimer !== null) {
+    window.clearInterval(metronomeTimer);
+    metronomeTimer = null;
   }
+}
+
+/**
+ * Starts a continuous 4/4 metronome, replacing any metronome already running.
+ * Beats are scheduled a little ahead so timer jitter does not move the pulse.
+ */
+export function startMetronome(bpm: number): void {
+  stopMetronome();
+  const context = getAudioContext();
+  const interval = 60 / bpm;
+  let nextBeat = context.currentTime + 0.08;
+  let beat = 0;
+  const schedule = () => {
+    while (nextBeat < context.currentTime + METRONOME_LOOKAHEAD) {
+      playTone({
+        midi: beat % 4 === 0 ? 84 : 79,
+        timbre: "pure",
+        delay: Math.max(0, nextBeat - context.currentTime),
+        duration: 0.06,
+        volume: 0.1,
+      });
+      nextBeat += interval;
+      beat += 1;
+    }
+  };
+  schedule();
+  metronomeTimer = window.setInterval(schedule, METRONOME_SCHEDULE_MS);
 }
 
 export function playFeedbackSound(type: "correct" | "incorrect" | "complete", volume = 0.2): void {

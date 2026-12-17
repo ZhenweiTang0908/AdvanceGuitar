@@ -149,7 +149,6 @@ export function usePitchCapture(): PitchCaptureResult {
     void contextRef.current?.close();
     contextRef.current = null;
 
-    if (runningRef.current) localStorage.removeItem(AUTO_START_KEY);
     runningRef.current = false;
 
     if (suppressTimerRef.current) {
@@ -193,7 +192,10 @@ export function usePitchCapture(): PitchCaptureResult {
       }
 
       context = new AudioContext({ latencyHint: "interactive" });
-      await context.resume();
+      // A context created without a gesture can start suspended. Do not wait for
+      // it here: the stream is already open and the listener below resumes the
+      // audio clock on the first touch or when the browser allows it.
+      if (context.state === "suspended") void context.resume();
       await context.audioWorklet.addModule(workletUrl);
       await context.audioWorklet.addModule(chordWorkletUrl);
       if (requestId !== requestIdRef.current) {
@@ -201,7 +203,6 @@ export function usePitchCapture(): PitchCaptureResult {
         await context.close();
         return;
       }
-      if (context.state === "suspended") await context.resume();
 
       const handleFrame = (frame: PitchFrame) => {
         const now = performance.now();
@@ -366,17 +367,45 @@ export function usePitchCapture(): PitchCaptureResult {
     suppressTimerRef.current = setTimeout(() => setSuppressed(false), durationMs);
   }, [resetTracking]);
 
-  // Reopen the microphone on the first interaction when the player left it on.
-  // Capture is only allowed after a gesture, so this cannot run at load time.
+  // Browsers may leave a fresh AudioContext suspended until a gesture. Keep the
+  // stream open and resume the audio clock on the first touch instead.
+  useEffect(() => {
+    if (state !== "listening") return;
+    const resume = () => {
+      const context = contextRef.current;
+      if (context?.state === "suspended") void context.resume();
+    };
+    resume();
+    window.addEventListener("pointerdown", resume, { capture: true });
+    window.addEventListener("keydown", resume, { capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", resume, { capture: true });
+      window.removeEventListener("keydown", resume, { capture: true });
+    };
+  }, [state]);
+
+  // Reopen the microphone on load when it was used before. Opening the stream
+  // needs no gesture in most browsers; those that insist on one fall back to
+  // the first interaction instead of making the player find a button.
   useEffect(() => {
     if (localStorage.getItem(AUTO_START_KEY) !== "on") return;
 
+    let cancelled = false;
     const arm = () => {
-      void start();
+      if (!cancelled) void start();
     };
+    const permissions = navigator.permissions;
+    if (permissions) {
+      void permissions.query({ name: "microphone" })
+        .then((status) => {
+          if (!cancelled && status.state === "granted") void start();
+        })
+        .catch(() => {});
+    }
     window.addEventListener("pointerdown", arm, { once: true, capture: true });
     window.addEventListener("keydown", arm, { once: true, capture: true });
     return () => {
+      cancelled = true;
       window.removeEventListener("pointerdown", arm, { capture: true });
       window.removeEventListener("keydown", arm, { capture: true });
     };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildFretboardQuestions } from "./questions";
-import { allExercises, getExercise } from "./exercises";
+import { buildChordQuestions, buildFretboardQuestions } from "./questions";
+import { allExercises, dayExercises, getExercise } from "./exercises";
 import { midiForPosition, noteNameForMidi } from "../music/fretboard";
 
 const exercise = allExercises.find((candidate) => candidate.id === "day-1-fretboard")!;
@@ -37,6 +37,31 @@ describe("buildFretboardQuestions", () => {
   it("localizes the prompt", () => {
     const [question] = buildFretboardQuestions(exercise, "de");
     expect(question.prompt).toMatch(/^Finde .+ auf Saite \d\.$/);
+  });
+
+  it("keeps the medium location drills weighted towards the low position", () => {
+    const locateExercises = dayExercises.filter((candidate) => candidate.skill === "fretboard");
+    let low = 0;
+    let mid = 0;
+    let high = 0;
+
+    for (const candidate of locateExercises) {
+      const questions = buildFretboardQuestions(candidate, "en");
+      expect(questions).toHaveLength(candidate.rounds);
+      const bands = questions.map((question) => question.fret <= 4 ? "low" : question.fret <= 7 ? "mid" : "high");
+      expect(bands.filter((band) => band === "low")).toHaveLength(4);
+      expect(bands.filter((band) => band === "mid")).toHaveLength(2);
+      expect(bands.filter((band) => band === "high")).toHaveLength(2);
+      low += bands.filter((band) => band === "low").length;
+      mid += bands.filter((band) => band === "mid").length;
+      high += bands.filter((band) => band === "high").length;
+    }
+
+    const total = low + mid + high;
+    expect(total).toBe(224);
+    expect(low / total).toBeCloseTo(0.5, 2);
+    expect(mid / total).toBeCloseTo(0.25, 2);
+    expect(high / total).toBeCloseTo(0.25, 2);
   });
 });
 
@@ -129,5 +154,64 @@ describe("fretboard drills from the guide", () => {
     for (const question of questions) {
       expect(question.prompt).toMatch(/^Der markierte Ton ist .+ auf Saite \d, Bund \d+\. Finde denselben Ton eine Oktave (höher|tiefer) auf Saite \d\.$/);
     }
+  });
+
+  it("mixes all rules in one easy review round", () => {
+    const found = drill("fretboard-drill-all-rules");
+    const questions = buildFretboardQuestions(found, "en");
+
+    expect(questions).toHaveLength(8);
+    const kinds = questions.map((question) => {
+      const reference = question.reference;
+      if (!reference) throw new Error("Mixed review question is missing its reference key");
+      if (reference.string !== question.string && reference.fret === question.fret) return "outer";
+      if (reference.string === question.string && reference.fret === 0 && question.fret === 12) return "twelfth";
+      const shift = Math.abs(question.fret - reference.fret);
+      if (Math.abs(question.string - reference.string) === 2 && shift === 2) return "octave-no-b";
+      if (Math.abs(question.string - reference.string) === 2 && shift === 3) return "octave-b";
+      return "unknown";
+    });
+
+    expect(kinds.filter((kind) => kind === "outer")).toHaveLength(2);
+    expect(kinds.filter((kind) => kind === "twelfth")).toHaveLength(1);
+    expect(kinds.filter((kind) => kind === "octave-no-b")).toHaveLength(2);
+    expect(kinds.filter((kind) => kind === "octave-b")).toHaveLength(3);
+    expect(kinds).not.toContain("unknown");
+    for (const question of questions) {
+      expect(question.fret).toBeGreaterThanOrEqual(0);
+      expect(question.fret).toBeLessThanOrEqual(12);
+      expect(question.reference!.fret).toBeGreaterThanOrEqual(0);
+      expect(question.reference!.fret).toBeLessThanOrEqual(12);
+      expect(question.targetMidi).toBe(midiForPosition(question.string, question.fret));
+    }
+  });
+});
+
+describe("buildChordQuestions", () => {
+  it("keeps 75 percent of chord roots in 0-4, 20 percent in 5-7 and 5 percent in 8-12", () => {
+    const rootFrets: Record<string, number> = { F: 1, G: 3, A: 5, B: 7, C: 8, D: 10, E: 12 };
+    const chordExercises = dayExercises.filter((candidate) => candidate.skill === "chord");
+    const frets = chordExercises.flatMap((candidate) =>
+      buildChordQuestions(candidate, "en").map((question) => {
+        const root = question.answer.replace(/m$/, "");
+        const parsed = /root at fret (\d+) on the sixth string/.exec(question.prompt);
+        expect(parsed).not.toBeNull();
+        const fret = Number(parsed![1]);
+        expect(fret).toBe(rootFrets[root]);
+        return fret;
+      }),
+    );
+
+    expect(frets).toHaveLength(112);
+    const low = frets.filter((fret) => fret <= 4).length;
+    const mid = frets.filter((fret) => fret >= 5 && fret <= 7).length;
+    const high = frets.filter((fret) => fret >= 8).length;
+
+    expect(low).toBe(84);
+    expect(mid).toBe(22);
+    expect(high).toBe(6);
+    expect(low / frets.length).toBeCloseTo(0.75, 2);
+    expect(mid / frets.length).toBeCloseTo(0.2, 2);
+    expect(high / frets.length).toBeCloseTo(0.05, 2);
   });
 });

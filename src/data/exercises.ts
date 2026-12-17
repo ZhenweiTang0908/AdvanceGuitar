@@ -232,6 +232,20 @@ export const fretboardDrills: readonly ExerciseDefinition[] = [
     difficulty: "easy",
     fretboard: { mode: "octave-mixed" },
   },
+  {
+    id: "fretboard-drill-all-rules",
+    day: 0,
+    title: "综合规律 · 全部混合",
+    description: "在一组题中混合外弦同音、12 品八度和两种八度形状。",
+    skill: "fretboard",
+    rounds: 8,
+    notePool: [],
+    phraseLength: 0,
+    timbres: [],
+    assessment: false,
+    difficulty: "easy",
+    fretboard: { mode: "all-rules" },
+  },
 ];
 
 export const allExercises: readonly ExerciseDefinition[] = [...dayExercises, ...harmonyExercises, ...fretboardDrills];

@@ -86,6 +86,7 @@ const SIXTH_STRING_ROOTS = [
 /** Every note the stage-1 curriculum uses, on the two strings it works on. */
 const FRETBOARD_TARGETS: readonly { string: number; fret: number }[] = [
   ...PITCH_NOTES.map((note) => ({ string: 2, fret: note.secondStringFret })),
+  { string: 6, fret: 0 },
   { string: 6, fret: 3 },
   { string: 6, fret: 5 },
   { string: 6, fret: 8 },
@@ -93,20 +94,48 @@ const FRETBOARD_TARGETS: readonly { string: number; fret: number }[] = [
   { string: 6, fret: 12 },
 ];
 
+type FretBand = "low" | "mid" | "high";
+
+function fretBand(fret: number): FretBand {
+  if (fret <= 4) return "low";
+  if (fret <= 7) return "mid";
+  return "high";
+}
+
+/**
+ * Medium location drills keep the answer mostly in the low position. With
+ * eight rounds this is four low, two middle and two high targets.
+ */
+const LOCATE_BAND_QUOTA: readonly FretBand[] = ["low", "low", "low", "low", "mid", "mid", "high", "high"];
+
 function locateFretboardQuestions(exercise: ExerciseDefinition, language: Language): FretboardQuestion[] {
-  return shuffleSeeded(FRETBOARD_TARGETS, `${exercise.id}:fretboard-order:${exercise.assessment ? "reserved" : "daily"}`)
-    .slice(0, exercise.rounds)
-    .map((target, index) => {
-      const targetMidi = midiForPosition(target.string, target.fret);
-      const label = noteNameForMidi(targetMidi, language);
-      return {
-        id: `${exercise.id}-fret-question-${index + 1}`,
-        prompt: language === "de" ? `Finde ${label} auf Saite ${target.string}.` : `Find ${label} on string ${target.string}.`,
-        string: target.string,
-        fret: target.fret,
-        targetMidi,
-      };
-    });
+  const partition = exercise.assessment ? "reserved" : "daily";
+  const bands = shuffleSeeded(
+    Array.from({ length: exercise.rounds }, (_, index) => LOCATE_BAND_QUOTA[index % LOCATE_BAND_QUOTA.length]),
+    `${exercise.id}:fretboard-bands:${partition}`,
+  );
+  const pools: Record<FretBand, readonly { string: number; fret: number }[]> = {
+    low: shuffleSeeded(FRETBOARD_TARGETS.filter((target) => fretBand(target.fret) === "low"), `${exercise.id}:low-targets:${partition}`),
+    mid: shuffleSeeded(FRETBOARD_TARGETS.filter((target) => fretBand(target.fret) === "mid"), `${exercise.id}:mid-targets:${partition}`),
+    high: shuffleSeeded(FRETBOARD_TARGETS.filter((target) => fretBand(target.fret) === "high"), `${exercise.id}:high-targets:${partition}`),
+  };
+  const cursors: Record<FretBand, number> = { low: 0, mid: 0, high: 0 };
+
+  return bands.map((band, index) => {
+    const pool = pools[band];
+    const target = pool[cursors[band] % Math.max(pool.length, 1)];
+    cursors[band] += 1;
+    if (!target) throw new Error(`No ${band}-fret targets available for exercise ${exercise.id}`);
+    const targetMidi = midiForPosition(target.string, target.fret);
+    const label = noteNameForMidi(targetMidi, language);
+    return {
+      id: `${exercise.id}-fret-question-${index + 1}`,
+      prompt: language === "de" ? `Finde ${label} auf Saite ${target.string}.` : `Find ${label} on string ${target.string}.`,
+      string: target.string,
+      fret: target.fret,
+      targetMidi,
+    };
+  });
 }
 
 interface FretboardPair {
@@ -192,9 +221,68 @@ function fretboardDrillPrompt(pair: FretboardPair, language: Language): string {
   return `${lead} Find the same note one octave ${direction} on string ${targetString}.`;
 }
 
+type FretboardDrillKind = "outer-strings" | "twelfth-fret" | "octave-no-b" | "octave-b";
+
+/**
+ * One mixed review round of eight questions covers every rule, with the
+ * octave shapes (the harder part) repeated more often.
+ */
+const ALL_RULES_SEQUENCE: readonly FretboardDrillKind[] = [
+  "outer-strings",
+  "twelfth-fret",
+  "octave-no-b",
+  "octave-b",
+  "octave-no-b",
+  "octave-b",
+  "outer-strings",
+  "octave-b",
+];
+
+function pairsForDrillKind(kind: FretboardDrillKind): FretboardPair[] {
+  if (kind === "outer-strings") return outerStringPairs();
+  if (kind === "twelfth-fret") return twelfthFretPairs();
+  return octavePairs(kind);
+}
+
+function questionFromPair(exercise: ExerciseDefinition, pair: FretboardPair, index: number, language: Language): FretboardQuestion {
+  const targetMidi = midiForPosition(pair.target.string, pair.target.fret);
+  const referenceMidi = midiForPosition(pair.reference.string, pair.reference.fret);
+  return {
+    id: `${exercise.id}-fret-question-${index + 1}`,
+    prompt: fretboardDrillPrompt(pair, language),
+    string: pair.target.string,
+    fret: pair.target.fret,
+    targetMidi,
+    reference: { string: pair.reference.string, fret: pair.reference.fret, midi: referenceMidi },
+  };
+}
+
+function mixedRuleFretboardQuestions(exercise: ExerciseDefinition, language: Language): FretboardQuestion[] {
+  const partition = exercise.assessment ? "reserved" : "daily";
+  const pools = new Map<FretboardDrillKind, readonly FretboardPair[]>(
+    (["outer-strings", "twelfth-fret", "octave-no-b", "octave-b"] as const).map((kind) => [
+      kind,
+      shuffleSeeded(pairsForDrillKind(kind), `${exercise.id}:${kind}:${partition}`),
+    ]),
+  );
+  const cursors = new Map<FretboardDrillKind, number>();
+
+  return Array.from({ length: exercise.rounds }, (_, index) => {
+    const kind = ALL_RULES_SEQUENCE[index % ALL_RULES_SEQUENCE.length];
+    const pool = pools.get(kind);
+    if (!pool) throw new Error(`No ${kind} targets available for exercise ${exercise.id}`);
+    const cursor = cursors.get(kind) ?? 0;
+    const pair = pool[cursor % Math.max(pool.length, 1)];
+    cursors.set(kind, cursor + 1);
+    if (!pair) throw new Error(`No ${kind} targets available for exercise ${exercise.id}`);
+    return questionFromPair(exercise, pair, index, language);
+  });
+}
+
 function drillFretboardQuestions(exercise: ExerciseDefinition, language: Language): FretboardQuestion[] {
   const mode = exercise.fretboard?.mode;
   if (!mode) throw new Error(`Exercise ${exercise.id} is missing its fretboard spec`);
+  if (mode === "all-rules") return mixedRuleFretboardQuestions(exercise, language);
   const pairs = mode === "outer-strings"
     ? outerStringPairs()
     : mode === "twelfth-fret"
@@ -205,16 +293,7 @@ function drillFretboardQuestions(exercise: ExerciseDefinition, language: Languag
   return Array.from({ length: exercise.rounds }, (_, index) => {
     const pair = ordered[index % Math.max(ordered.length, 1)];
     if (!pair) throw new Error(`No fretboard targets available for exercise ${exercise.id}`);
-    const targetMidi = midiForPosition(pair.target.string, pair.target.fret);
-    const referenceMidi = midiForPosition(pair.reference.string, pair.reference.fret);
-    return {
-      id: `${exercise.id}-fret-question-${index + 1}`,
-      prompt: fretboardDrillPrompt(pair, language),
-      string: pair.target.string,
-      fret: pair.target.fret,
-      targetMidi,
-      reference: { string: pair.reference.string, fret: pair.reference.fret, midi: referenceMidi },
-    };
+    return questionFromPair(exercise, pair, index, language);
   });
 }
 
@@ -223,19 +302,49 @@ export function buildFretboardQuestions(exercise: ExerciseDefinition, language: 
 }
 
 const CHORD_ROOTS = ["F", "G", "A", "B", "C", "D", "E"] as const;
+type ChordRoot = (typeof CHORD_ROOTS)[number];
+type ChordRootBand = "low" | "mid" | "high";
+
+const CHORD_ROOT_BANDS: Record<ChordRootBand, readonly ChordRoot[]> = {
+  low: ["F", "G"],
+  mid: ["A", "B"],
+  high: ["C", "D", "E"],
+};
+
+/**
+ * A 20-round cycle: 15 low-position roots (frets 0-4, 75%), 4 middle-position
+ * roots (frets 5-7, 20%), and 1 high-position root (frets 8-12, 5%).
+ */
+const CHORD_ROOT_BAND_SCHEDULE: readonly ChordRootBand[] = [
+  "low", "mid", "low", "low", "low",
+  "low", "high", "low", "low", "low",
+  "mid", "low", "low", "low", "mid",
+  "low", "low", "mid", "low", "low",
+];
+
+function chordRootForRound(exercise: ExerciseDefinition, roundIndex: number): { root: ChordRoot; fret: number } {
+  const base = Math.max(0, exercise.day - 1) * 4;
+  const slot = base + roundIndex;
+  const band = CHORD_ROOT_BAND_SCHEDULE[slot % CHORD_ROOT_BAND_SCHEDULE.length];
+  const roots = CHORD_ROOT_BANDS[band];
+  const root = roots[slot % roots.length];
+  const position = SIXTH_STRING_ROOTS.find((item) => item.note === root);
+  if (!position) throw new Error(`Missing sixth-string position for chord root ${root}`);
+  return { root, fret: position.fret };
+}
 
 export function buildChordQuestions(exercise: ExerciseDefinition, language: Language = "en"): ChordQuestion[] {
   const random = seededRandom(`${exercise.id}:chords:${exercise.assessment ? "reserved" : "daily"}`);
   return Array.from({ length: exercise.rounds }, (_, index) => {
-    const root = pickSeeded(CHORD_ROOTS, random);
+    const { root, fret } = chordRootForRound(exercise, index);
     const isMinor = random() > 0.5;
     const answer = `${root}${isMinor ? "m" : ""}`;
     const others = CHORD_ROOTS.filter((candidate) => candidate !== root).slice(0, 3).flatMap((candidate) => [`${candidate}`, `${candidate}m`]);
     return {
       id: `${exercise.id}-chord-${index + 1}`,
       prompt: language === "de"
-        ? `Verwende den ${isMinor ? "Em" : "E"}-Akkordgriff mit dem Grundton am ${SIXTH_STRING_ROOTS.find((item) => item.note === root)?.fret ?? "?"}. Bund der sechsten Saite. Welcher Akkord ist das?`
-        : `Using the ${isMinor ? "Em" : "E"} shape with its root at fret ${SIXTH_STRING_ROOTS.find((item) => item.note === root)?.fret ?? "?"} on the sixth string, what is the chord?`,
+        ? `Verwende den ${isMinor ? "Em" : "E"}-Akkordgriff mit dem Grundton am ${fret}. Bund der sechsten Saite. Welcher Akkord ist das?`
+        : `Using the ${isMinor ? "Em" : "E"} shape with its root at fret ${fret} on the sixth string, what is the chord?`,
       answer,
       choices: shuffleSeeded([answer, ...others.slice(0, 3)], `${exercise.id}-chord-choices-${index}`),
     };

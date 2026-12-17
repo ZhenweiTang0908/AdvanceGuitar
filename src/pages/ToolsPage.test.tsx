@@ -17,15 +17,15 @@ function renderTools() {
 }
 
 describe("ToolsPage", () => {
-  it("renders the reference sounds and the guitar tool links", () => {
+  it("renders the metronome and the guitar tool links", () => {
     renderTools();
 
     expect(screen.getByRole("heading", { level: 1, name: "Practice tools" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /C major I–IV–V–I/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Tonic chord and note/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /60 BPM/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /72 BPM/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /84 BPM/ })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Tempo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Start$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /BPM/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /C major/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Tonic/ })).toBeNull();
 
     expect(screen.getByRole("link", { name: /Open the fretboard/ })).toHaveAttribute("href", "/fretboard");
     expect(screen.getByRole("link", { name: /Open the tuner/ })).toHaveAttribute("href", "/tuner");

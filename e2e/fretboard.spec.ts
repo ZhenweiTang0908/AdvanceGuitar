@@ -9,14 +9,21 @@ test("plays the tapped fretboard position", async ({ page }) => {
   await expect(readout).toContainText("98.00 Hz");
 });
 
-test("highlights every C and clears the highlight", async ({ page }) => {
+test("limits note names to the chosen position", async ({ page }) => {
   await page.goto("/#/fretboard");
+  const cell = (string: number, fret: number) => page.getByRole("button", { name: new RegExp(`String ${string}, fret ${fret}:`) });
 
-  await page.getByRole("button", { name: /Highlight every C/ }).click();
-  await expect(page.locator(".fretboard__cell.is-highlighted")).toHaveCount(6);
+  await expect(cell(6, 5)).toHaveText("A");
+  await page.getByRole("button", { name: /1st position · 0–4/ }).click();
+  await expect(cell(6, 0)).toHaveText("E");
+  await expect(cell(6, 3)).toHaveText("G");
+  await expect(cell(6, 5)).toHaveText("");
 
-  await page.getByRole("button", { name: /Clear highlight/ }).click();
-  await expect(page.locator(".fretboard__cell.is-highlighted")).toHaveCount(0);
+  await page.getByRole("button", { name: /All frets/ }).click();
+  await expect(cell(6, 5)).toHaveText("A");
+
+  await expect(page.locator(".fretboard__label")).toHaveText(["1", "2", "3", "4", "5", "6"]);
+  await expect(page.locator(".fretboard__label small")).toHaveCount(0);
 });
 
 test("is reachable from the main navigation", async ({ page }) => {

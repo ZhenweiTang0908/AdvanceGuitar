@@ -32,6 +32,7 @@ describe("LibraryPage", () => {
     expect(screen.getByText("Octave shapes without the B string")).toBeInTheDocument();
     expect(screen.getByText("Octave shapes across the B string")).toBeInTheDocument();
     expect(screen.getByText("Octave shapes: both directions")).toBeInTheDocument();
+    expect(screen.getByText("All rules: mixed review")).toBeInTheDocument();
   });
 
   it("filters phrases by how many notes the answer has to fill", () => {
@@ -58,11 +59,12 @@ describe("LibraryPage", () => {
     const difficultyGroup = screen.getByRole("group", { name: "Filter by difficulty" });
 
     fireEvent.click(within(skillGroup).getByRole("button", { name: "Fretboard" }));
-    expect(cardCount(container)).toBe(33);
+    expect(cardCount(container)).toBe(34);
 
     fireEvent.click(within(difficultyGroup).getByRole("button", { name: "Easy" }));
-    expect(cardCount(container)).toBe(5);
+    expect(cardCount(container)).toBe(6);
     expect(screen.getByText("Octave shapes: both directions")).toBeInTheDocument();
+    expect(screen.getByText("All rules: mixed review")).toBeInTheDocument();
 
     fireEvent.click(within(difficultyGroup).getByRole("button", { name: "Medium" }));
     expect(cardCount(container)).toBe(28);
@@ -73,6 +75,16 @@ describe("LibraryPage", () => {
 
     expect(container.querySelector('a[href="/exercise/day-1-fretboard?from=library"]')).not.toBeNull();
     expect(container.querySelector('a[href="/exercise/fretboard-drill-octave-mixed?from=library"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/exercise/fretboard-drill-all-rules?from=library"]')).not.toBeNull();
+  });
+
+  it("labels both filter rows", () => {
+    renderLibrary();
+
+    const skillGroup = screen.getByRole("group", { name: "Filter by skill" });
+    const difficultyGroup = screen.getByRole("group", { name: "Filter by difficulty" });
+    expect(within(skillGroup).getByText("Skill")).toBeInTheDocument();
+    expect(within(difficultyGroup).getByText("Difficulty")).toBeInTheDocument();
   });
 
   it("hosts only the exercise catalogue, not the practice tools", () => {

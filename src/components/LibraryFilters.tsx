@@ -21,6 +21,7 @@ export function LibraryFilters({ skill, difficulty, onSkillChange, onDifficultyC
   return (
     <>
       <div className="filter-row" role="group" aria-label={t("filterBySkill")}>
+        <span className="filter-row__label">{t("skillLabel")}</span>
         {SKILL_FILTERS.map((item) => (
           <button
             className={skill === item ? "is-active" : ""}

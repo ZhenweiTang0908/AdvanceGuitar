@@ -42,6 +42,7 @@ export const EXERCISE_TITLE: Record<string, MessageKey> = {
   "fretboard-drill-octave-no-b": "octaveNoBTitle",
   "fretboard-drill-octave-b": "octaveBTitle",
   "fretboard-drill-octave-mixed": "octaveMixedTitle",
+  "fretboard-drill-all-rules": "allRulesTitle",
 };
 
 export const QUALITY_LABEL: Record<"major" | "minor" | "diminished" | "augmented", MessageKey> = {

@@ -3,10 +3,8 @@ import type { ChordQuality } from "../../types/music";
 /**
  * One entry per chord the detector heard, plus the strums it could not name.
  *
- * The point of this store is that testing inside the app does not throw the
- * evidence away: export it and the same kind of matrix the offline script
- * prints can be rebuilt from real sessions, including the failures nobody would
- * have recorded deliberately.
+ * The log lives in memory for the current page session only. Exporting it is
+ * the way evidence leaves the app; nothing is restored after a reload.
  */
 export interface ChordSessionEntry {
   at: string;
@@ -21,32 +19,12 @@ export interface ChordSessionEntry {
   correct?: boolean;
 }
 
-const STORAGE_KEY = "advance-guitar:chord-session:v1";
 const LIMIT = 300;
 
-let entries: ChordSessionEntry[] = load();
-
-function load(): ChordSessionEntry[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed) ? (parsed as ChordSessionEntry[]).slice(-LIMIT) : [];
-  } catch {
-    return [];
-  }
-}
-
-function persist(): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // A blocked store still keeps the session in memory.
-  }
-}
+let entries: ChordSessionEntry[] = [];
 
 export function recordChord(entry: ChordSessionEntry): void {
   entries = [...entries, entry].slice(-LIMIT);
-  persist();
 }
 
 export function chordSession(): readonly ChordSessionEntry[] {
@@ -55,7 +33,6 @@ export function chordSession(): readonly ChordSessionEntry[] {
 
 export function clearChordSession(): void {
   entries = [];
-  persist();
 }
 
 export function chordSessionJson(): string {

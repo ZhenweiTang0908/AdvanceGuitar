@@ -13,7 +13,7 @@ export interface HarmonySpec {
 export type ExerciseDifficulty = "easy" | "medium" | "hard";
 
 /** Standalone fretboard drills not tied to a curriculum day. */
-export type FretboardDrillMode = "outer-strings" | "twelfth-fret" | "octave-no-b" | "octave-b" | "octave-mixed";
+export type FretboardDrillMode = "outer-strings" | "twelfth-fret" | "octave-no-b" | "octave-b" | "octave-mixed" | "all-rules";
 
 export interface FretboardSpec {
   mode: FretboardDrillMode;

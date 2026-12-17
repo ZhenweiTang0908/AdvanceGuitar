@@ -26,15 +26,12 @@ test("keeps the microphone open while navigating between pages", async ({ page }
   await expect(page.getByRole("button", { name: /Start the microphone/ })).toHaveCount(0);
 });
 
-test("reopens the microphone after a reload on the next tap", async ({ page }) => {
+test("reopens the microphone after a reload without pressing a button", async ({ page }) => {
   await page.goto("/#/tuner");
   await page.getByRole("button", { name: /Start the microphone/ }).click();
   await expect(page.getByRole("button", { name: /^Stop$/ })).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
-  await expect(page.getByRole("button", { name: /Start the microphone/ })).toBeVisible();
-
-  await page.getByRole("heading", { level: 1 }).click();
-
   await expect(page.getByRole("button", { name: /^Stop$/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: /Start the microphone/ })).toHaveCount(0);
 });
